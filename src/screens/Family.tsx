@@ -1,9 +1,9 @@
 import { useMemo, useState } from 'react';
 import { IconChevron } from '../components/Icons';
-import { Dot } from '../components/ui';
+import { Avatar, GoalBar, TypeBadge } from '../components/ui';
 import { addDays, dayNum, shortKo, todayStr, weekDays, weekStart, weekdayKo } from '../lib/date';
 import { useMembers, useSessionsFrom, useStore } from '../lib/store/context';
-import type { Session } from '../lib/types';
+import { DEFAULT_WEEKLY_GOAL, type Session } from '../lib/types';
 
 export function Family({ onOpenSettings }: { onOpenSettings: () => void }) {
   const store = useStore();
@@ -13,11 +13,7 @@ export function Family({ onOpenSettings }: { onOpenSettings: () => void }) {
   const sessions = useSessionsFrom(ws);
   const days = weekDays(ws);
   const weekEnd = days[6];
-
-  const ordered = useMemo(() => {
-    const me = members.find((m) => m.uid === store.me.uid);
-    return [...(me ? [me] : []), ...members.filter((m) => m.uid !== store.me.uid)];
-  }, [members, store.me.uid]);
+  const isThisWeek = ws === weekStart(today);
 
   const grid = useMemo(() => {
     const m = new Map<string, Session[]>();
@@ -31,36 +27,41 @@ export function Family({ onOpenSettings }: { onOpenSettings: () => void }) {
     return m;
   }, [sessions, weekEnd]);
 
-  const totals = (uid: string) => {
-    let count = 0;
-    let minutes = 0;
-    for (const d of days) {
-      for (const s of grid.get(`${uid}|${d}`) ?? []) {
-        if (s.status === 'done') {
-          count++;
-          minutes += s.durationMin ?? 0;
-        }
-      }
-    }
-    return { count, minutes };
-  };
+  const rows = useMemo(
+    () =>
+      members
+        .map((m) => {
+          const done = sessions.filter((s) => s.uid === m.uid && s.status === 'done' && s.date <= weekEnd);
+          const goal = m.weeklyGoal ?? DEFAULT_WEEKLY_GOAL;
+          return {
+            m,
+            goal,
+            count: done.length,
+            minutes: done.reduce((a, s) => a + (s.durationMin ?? 0), 0),
+            hit: done.length >= goal
+          };
+        })
+        .sort((a, b) => b.count - a.count || b.minutes - a.minutes || (a.m.uid === store.me.uid ? -1 : 1)),
+    [members, sessions, weekEnd, store.me.uid]
+  );
 
-  const isThisWeek = ws === weekStart(today);
-  const todayList = ordered.map((m) => ({ m, items: (grid.get(`${m.uid}|${today}`) ?? []).sort((a, b) => a.createdAt - b.createdAt) }));
-  const soloLocal = store.mode === 'local' && ordered.length <= 1;
-  const demo = store.mode === 'local' && ordered.length > 1;
+  const teamCount = rows.reduce((a, r) => a + r.count, 0);
+  const teamMin = rows.reduce((a, r) => a + r.minutes, 0);
+  const teamGoal = rows.reduce((a, r) => a + r.goal, 0);
+  const hitCount = rows.filter((r) => r.hit).length;
+  const todayList = rows.map(({ m }) => ({ m, items: (grid.get(`${m.uid}|${today}`) ?? []).filter((s) => s.status !== 'skipped') }));
+  const soloLocal = store.mode === 'local' && members.length <= 1;
+  const demo = store.mode === 'local' && members.length > 1;
 
   return (
     <div className="screen family">
       <header className="screen-head">
-        <h1>가족 현황</h1>
+        <h1>가족 팀</h1>
         <div className="week-nav">
           <button className="icon-btn" aria-label="이전 주" onClick={() => setWs(addDays(ws, -7))}>
             <IconChevron dir="left" />
           </button>
-          <span>
-            {isThisWeek ? '이번 주' : `${shortKo(ws)} – ${shortKo(weekEnd)}`}
-          </span>
+          <span>{isThisWeek ? '이번 주' : `${shortKo(ws)} – ${shortKo(weekEnd)}`}</span>
           <button className="icon-btn" aria-label="다음 주" disabled={isThisWeek} onClick={() => setWs(addDays(ws, 7))}>
             <IconChevron />
           </button>
@@ -69,10 +70,52 @@ export function Family({ onOpenSettings }: { onOpenSettings: () => void }) {
 
       {demo && <p className="demo-note">미리보기용 예시 가족이에요. 실제 앱에서는 가족 계정으로 바뀝니다.</p>}
 
-      <div className="board" role="table" aria-label="가족별 이번 주 운동">
+      <section className="team-total" aria-label="가족 합계">
+        <div>
+          <span className="num big">
+            {teamCount}
+            <small>/{teamGoal}</small>
+          </span>
+          <span className="lbl">가족 합계 횟수</span>
+        </div>
+        <div>
+          <span className="num big">{teamMin}</span>
+          <span className="lbl">운동한 분</span>
+        </div>
+        <div>
+          <span className="num big">
+            {hitCount}
+            <small>/{rows.length}</small>
+          </span>
+          <span className="lbl">목표 달성</span>
+        </div>
+      </section>
+
+      <ol className="leaderboard" aria-label="이번 주 순위">
+        {rows.map((r, i) => (
+          <li key={r.m.uid} className={r.m.uid === store.me.uid ? 'me' : ''}>
+            <span className="lb-rank num">{i + 1}</span>
+            <Avatar name={r.m.name} color={r.m.color} size={36} />
+            <span className="lb-main">
+              <span className="lb-name">
+                {r.m.name}
+                {r.m.uid === store.me.uid ? <span className="lb-me">나</span> : null}
+                {r.hit ? <span className="lb-hit">목표 달성</span> : null}
+              </span>
+              <GoalBar done={r.count} goal={r.goal} color={r.m.color} />
+            </span>
+            <span className="lb-figs">
+              <span className="num lb-count">{r.count}회</span>
+              <span className="lb-min">{r.minutes}분</span>
+            </span>
+          </li>
+        ))}
+      </ol>
+
+      <div className="board" role="table" aria-label="가족별 요일 운동">
         <div className="board-row board-headrow" role="row">
           <span className="board-name" role="columnheader">
-            가족
+            요일별
           </span>
           {days.map((d) => (
             <span key={d} role="columnheader" className={`board-day ${d === today ? 'is-today' : ''}`}>
@@ -80,64 +123,52 @@ export function Family({ onOpenSettings }: { onOpenSettings: () => void }) {
               <span className="dn">{dayNum(d)}</span>
             </span>
           ))}
-          <span className="board-total" role="columnheader">
-            회
-          </span>
         </div>
-        {ordered.map((m) => {
-          const t = totals(m.uid);
-          return (
-            <div key={m.uid} className="board-row" role="row">
-              <span className="board-name" role="rowheader">
-                <Dot color={m.color} />
-                <span className="nm">{m.name}</span>
-              </span>
-              {days.map((d) => {
-                const items = grid.get(`${m.uid}|${d}`) ?? [];
-                const done = items.filter((s) => s.status === 'done').length;
-                const planned = items.some((s) => s.status === 'planned');
-                const label = done ? `${done}회 완료` : planned ? '계획' : d > today ? '' : '쉼';
-                return (
-                  <span
-                    key={d}
-                    role="cell"
-                    aria-label={`${m.name} ${shortKo(d)} ${label}`}
-                    className={`cell ${done ? 'done' : planned ? 'plan' : ''} ${d === today ? 'is-today' : ''} ${d > today ? 'future' : ''}`}
-                    style={done ? { background: m.color } : planned ? { borderColor: m.color } : undefined}
-                  >
-                    {done > 1 ? done : ''}
-                  </span>
-                );
-              })}
-              <span className="board-total num" role="cell">
-                {t.count}
-              </span>
-            </div>
-          );
-        })}
+        {rows.map(({ m }) => (
+          <div key={m.uid} className="board-row" role="row">
+            <span className="board-name" role="rowheader">
+              <span className="nm">{m.name}</span>
+            </span>
+            {days.map((d) => {
+              const items = grid.get(`${m.uid}|${d}`) ?? [];
+              const done = items.filter((s) => s.status === 'done').length;
+              const planned = items.some((s) => s.status === 'planned');
+              const label = done ? `${done}회 완료` : planned ? '예약' : d > today ? '' : '쉼';
+              return (
+                <span
+                  key={d}
+                  role="cell"
+                  aria-label={`${m.name} ${shortKo(d)} ${label}`}
+                  className={`cell ${done ? 'done' : planned ? 'plan' : ''} ${d === today ? 'is-today' : ''} ${d > today ? 'future' : ''}`}
+                  style={done ? { background: m.color } : planned ? { borderColor: m.color } : undefined}
+                >
+                  {done > 1 ? done : ''}
+                </span>
+              );
+            })}
+          </div>
+        ))}
       </div>
-      <p className="board-legend">
-        <span className="lg done" /> 운동함 <span className="lg plan" /> 계획만 있음
-      </p>
 
       {isThisWeek && (
         <section className="today-feed" aria-label="오늘 가족 운동">
-          <h2>오늘</h2>
+          <h2>오늘 가족 운동</h2>
           <ul>
             {todayList.map(({ m, items }) => (
               <li key={m.uid}>
                 <span className="feed-who">
-                  <Dot color={m.color} size={12} />
+                  <Avatar name={m.name} color={m.color} size={24} />
                   {m.name}
                 </span>
                 <span className="feed-what">
                   {items.length === 0
-                    ? '아직 계획 없음'
+                    ? '아직 예약 없음'
                     : items.map((s) => (
                         <span key={s.id} className={`feed-item ${s.status}`}>
                           {s.status === 'done' ? '✓ ' : ''}
                           {s.title}
                           {s.plannedTime && s.status !== 'done' ? ` ${s.plannedTime}` : ''}
+                          <TypeBadge type={s.type} size="sm" />
                         </span>
                       ))}
                 </span>

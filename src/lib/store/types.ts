@@ -13,6 +13,6 @@ export interface DataStore {
   add(s: NewSession): Promise<void>;
   update(id: string, patch: Partial<NewSession>): Promise<void>;
   remove(id: string): Promise<void>;
-  saveProfile(name: string, color: string): Promise<void>;
+  saveProfile(name: string, color: string, weeklyGoal?: number): Promise<void>;
   signOut?(): Promise<void>;
 }

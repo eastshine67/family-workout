@@ -1,6 +1,6 @@
 import { addDays, todayStr, weekStart } from '../date';
-import type { Member, NewSession, Session } from '../types';
-import { MEMBER_COLORS } from '../types';
+import type { Member, NewSession, Session, WorkoutType } from '../types';
+import { DEFAULT_WEEKLY_GOAL, MEMBER_COLORS } from '../types';
 import type { DataStore } from './types';
 
 const SKEY = 'fw.local.sessions';
@@ -40,8 +40,8 @@ export function getLocalProfile(): Member | null {
   return read<Member | null>(PKEY, null);
 }
 
-export function saveLocalProfile(name: string, color: string): Member {
-  const m: Member = { uid: 'local-me', name, color };
+export function saveLocalProfile(name: string, color: string, weeklyGoal = DEFAULT_WEEKLY_GOAL): Member {
+  const m: Member = { uid: 'local-me', name, color, weeklyGoal };
   write(PKEY, m);
   emit();
   return m;
@@ -55,46 +55,51 @@ function demoMembers(): Member[] {
 export function seedDemo(me: Member) {
   if (demoMembers().length) return;
   const family: Member[] = [
-    { uid: 'demo-mom', name: '엄마', color: MEMBER_COLORS[1] },
-    { uid: 'demo-dad', name: '아빠', color: MEMBER_COLORS[2] },
-    { uid: 'demo-sis', name: '동생', color: MEMBER_COLORS[3] }
+    { uid: 'demo-mom', name: '엄마', color: MEMBER_COLORS[1], weeklyGoal: 4 },
+    { uid: 'demo-dad', name: '아빠', color: MEMBER_COLORS[2], weeklyGoal: 3 },
+    { uid: 'demo-sis', name: '동생', color: MEMBER_COLORS[3], weeklyGoal: 3 }
   ];
   write(DKEY, family);
   const today = todayStr();
   const start = weekStart(today);
   const sample: Session[] = [];
-  const titles = ['Athletica', 'Romans', '걷기 40분', 'Foxtrot', '스트레칭 20분', 'Panthers'];
+  const plans: { title: string; type: WorkoutType; min: number }[] = [
+    { title: 'Athletica', type: 'cardio', min: 43 },
+    { title: 'Romans', type: 'strength', min: 42 },
+    { title: '걷기', type: 'cardio', min: 40 },
+    { title: 'Miami Nights', type: 'hybrid', min: 43 },
+    { title: '스트레칭', type: 'recovery', min: 20 },
+    { title: 'Panthers', type: 'strength', min: 44 }
+  ];
+  const mk = (owner: string, date: string, i: number, status: Session['status']): Session => {
+    const p = plans[i % plans.length];
+    return {
+      id: uid(),
+      uid: owner,
+      date,
+      title: p.title,
+      type: p.type,
+      status,
+      durationMin: p.min,
+      createdAt: Date.now(),
+      completedAt: status === 'done' ? Date.now() : null
+    };
+  };
   family.forEach((f, fi) => {
     for (let i = 0; i < 7; i++) {
       const d = addDays(start, i);
       if (d > today) break;
       if ((i + fi) % 3 === 2) continue;
-      sample.push({
-        id: uid(),
-        uid: f.uid,
-        date: d,
-        title: titles[(i + fi) % titles.length],
-        status: 'done',
-        durationMin: 30 + ((i * 7 + fi * 5) % 20),
-        createdAt: Date.now(),
-        completedAt: Date.now()
-      });
+      sample.push(mk(f.uid, d, i + fi, 'done'));
     }
   });
   for (let i = 1; i <= 9; i++) {
-    const d = addDays(today, -i);
     if (i === 4 || i === 8) continue;
-    sample.push({
-      id: uid(),
-      uid: me.uid,
-      date: d,
-      title: titles[i % titles.length],
-      status: 'done',
-      durationMin: 40 + (i % 3) * 5,
-      createdAt: Date.now(),
-      completedAt: Date.now()
-    });
+    sample.push(mk(me.uid, addDays(today, -i), i, 'done'));
   }
+  // 오늘·내일 예약 예시
+  sample.push({ ...mk(me.uid, today, 3, 'planned'), plannedTime: '19:30' });
+  sample.push({ ...mk(me.uid, addDays(today, 1), 1, 'planned'), plannedTime: '07:00' });
   setSessions([...memSessions, ...sample]);
 }
 
@@ -132,10 +137,11 @@ export function createLocalStore(me: Member): DataStore {
     async remove(id) {
       setSessions(memSessions.filter((s) => s.id !== id));
     },
-    async saveProfile(name, color) {
-      const m = saveLocalProfile(name, color);
+    async saveProfile(name, color, weeklyGoal) {
+      const m = saveLocalProfile(name, color, weeklyGoal ?? me.weeklyGoal ?? DEFAULT_WEEKLY_GOAL);
       me.name = m.name;
       me.color = m.color;
+      me.weeklyGoal = m.weeklyGoal;
     }
   };
 }

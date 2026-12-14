@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { IconCheck, IconClose } from '../components/Icons';
-import { useToast } from '../components/ui';
-import { fmtClock, todayStr } from '../lib/date';
+import { TypeBadge } from '../components/ui';
+import { fmtClock, todayStr, weekStart } from '../lib/date';
+import { currentStreak } from '../lib/stats';
+import { DEFAULT_WEEKLY_GOAL } from '../lib/types';
 import { useMySessions, useStore } from '../lib/store/context';
 import { durationMin, getResume, getVideo, setResume } from '../lib/videos/library';
 import { getVideoFile } from '../lib/videos/storage';
@@ -10,7 +12,6 @@ export function Player({ videoId, sessionId, onClose }: { videoId: string; sessi
   const v = getVideo(videoId);
   const store = useStore();
   const mine = useMySessions();
-  const toast = useToast();
   const ref = useRef<HTMLVideoElement>(null);
   const [url, setUrl] = useState<string | null>(null);
   const [missing, setMissing] = useState(false);
@@ -19,6 +20,10 @@ export function Player({ videoId, sessionId, onClose }: { videoId: string; sessi
   const [ended, setEnded] = useState(false);
   const [recorded, setRecorded] = useState(false);
   const lastSaved = useRef(0);
+  const goal = store.me.weeklyGoal ?? DEFAULT_WEEKLY_GOAL;
+  const ws = weekStart(todayStr());
+  const weekCount = mine.filter((s) => s.status === 'done' && s.date >= ws && s.date <= todayStr()).length;
+  const streak = currentStreak(mine);
 
   useEffect(() => {
     let alive = true;
@@ -78,6 +83,7 @@ export function Player({ videoId, sessionId, onClose }: { videoId: string; sessi
         date: today,
         title: v.title,
         videoId: v.id,
+        type: v.type ?? null,
         plannedTime: null,
         status: 'done',
         durationMin: durationMin(v),
@@ -87,7 +93,6 @@ export function Player({ videoId, sessionId, onClose }: { videoId: string; sessi
     }
     setRecorded(true);
     setResume(v.id, 0);
-    toast('오늘 운동을 완료로 기록했어요');
   }
 
   return (
@@ -97,6 +102,7 @@ export function Player({ videoId, sessionId, onClose }: { videoId: string; sessi
           <IconClose />
         </button>
         <h2>{v?.title ?? '영상'}</h2>
+        <TypeBadge type={v?.type} size="sm" />
       </div>
 
       <div className="player-stage">
@@ -135,10 +141,38 @@ export function Player({ videoId, sessionId, onClose }: { videoId: string; sessi
       </div>
 
       <div className={`player-bottom ${ended ? 'ended' : ''}`}>
-        {ended && !recorded && <p className="player-cheer">끝까지 해냈어요!</p>}
-        <button className={`btn block ${recorded ? 'done' : 'primary'}`} disabled={recorded || missing} onClick={record}>
-          <IconCheck /> {recorded ? '오늘 기록에 추가됨' : '운동 완료로 기록'}
-        </button>
+        {recorded ? (
+          <div className="result-card" aria-live="polite">
+            <p className="result-kicker">운동 결과</p>
+            <div className="result-figs">
+              <div>
+                <span className="num">{durationMin(v) ?? '-'}</span>
+                <span className="lbl">분</span>
+              </div>
+              <div>
+                <span className="num">
+                  {weekCount}
+                  <small>/{goal}</small>
+                </span>
+                <span className="lbl">이번 주</span>
+              </div>
+              <div>
+                <span className="num">{streak}</span>
+                <span className="lbl">일 연속</span>
+              </div>
+            </div>
+            <button className="btn block on-dark" onClick={onClose}>
+              닫기
+            </button>
+          </div>
+        ) : (
+          <>
+            {ended && <p className="player-cheer">끝까지 해냈어요!</p>}
+            <button className="btn block go" disabled={missing} onClick={record}>
+              <IconCheck /> 운동 완료로 기록
+            </button>
+          </>
+        )}
       </div>
     </div>
   );

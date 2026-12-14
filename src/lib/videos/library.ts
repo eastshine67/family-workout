@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import type { WorkoutType } from '../types';
 import { deleteVideoFile, requestPersist, saveVideoFile, storageInfo, type Backend } from './storage';
 
 export interface VideoMeta {
@@ -11,6 +12,7 @@ export interface VideoMeta {
   importedAt: number;
   backend: Backend;
   thumb?: string;
+  type?: WorkoutType | null;
 }
 
 const KEY = 'fw.videos';
@@ -67,6 +69,21 @@ export function deriveTitle(name: string): { title: string; series?: string } {
     .replace(/\s+/g, ' ')
     .trim();
   return { title: title || base, series: isF45 ? 'F45 At Home' : undefined };
+}
+
+/**
+ * 알려진 F45 At Home 영상의 운동 유형(F45 공식·대학 체육시설 안내 기준).
+ * 목록에 없으면 null — 사용자가 영상 메뉴에서 직접 지정.
+ */
+const KNOWN_TYPES: [RegExp, WorkoutType][] = [
+  [/athletica|foxtrot|gravity/i, 'cardio'],
+  [/romans|panthers/i, 'strength'],
+  [/miami\s*nights/i, 'hybrid']
+];
+
+export function guessType(title: string): WorkoutType | null {
+  for (const [re, t] of KNOWN_TYPES) if (re.test(title)) return t;
+  return null;
 }
 
 export function deriveId(name: string): string {
@@ -144,7 +161,8 @@ export async function importVideo(file: File, onProgress: (p: number) => void): 
     durationSec: probe.durationSec,
     importedAt: Date.now(),
     backend,
-    thumb: probe.thumb
+    thumb: probe.thumb,
+    type: existing?.type ?? guessType(title)
   };
   commit([...videos.filter((v) => v.id !== id), meta].sort((a, b) => a.title.localeCompare(b.title)));
   return meta;
@@ -163,6 +181,10 @@ export async function removeVideo(id: string) {
 
 export function renameVideo(id: string, title: string) {
   commit(videos.map((v) => (v.id === id ? { ...v, title } : v)));
+}
+
+export function setVideoType(id: string, type: WorkoutType | null) {
+  commit(videos.map((v) => (v.id === id ? { ...v, type } : v)));
 }
 
 export function getResume(id: string): number {

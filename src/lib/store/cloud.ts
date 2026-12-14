@@ -72,7 +72,7 @@ export function watchProfile(cloud: Cloud, uid: string, cb: (p: ProfileState) =>
     (snap) => {
       if (!snap.exists()) return cb({ kind: 'missing' });
       const d = snap.data() as Partial<Member>;
-      cb({ kind: 'ok', member: { uid, name: d.name ?? '이름 없음', color: d.color ?? '#2A9D8F' } });
+      cb({ kind: 'ok', member: { uid, name: d.name ?? '이름 없음', color: d.color ?? '#2A9D8F', weeklyGoal: d.weeklyGoal } });
     },
     (err) => {
       if ((err as { code?: string }).code === 'permission-denied') cb({ kind: 'denied' });
@@ -81,8 +81,10 @@ export function watchProfile(cloud: Cloud, uid: string, cb: (p: ProfileState) =>
   );
 }
 
-export async function saveCloudProfile(cloud: Cloud, uid: string, name: string, color: string) {
-  await setDoc(doc(cloud.db, 'users', uid), { name, color, updatedAt: Date.now() }, { merge: true });
+export async function saveCloudProfile(cloud: Cloud, uid: string, name: string, color: string, weeklyGoal?: number) {
+  const data: Record<string, unknown> = { name, color, updatedAt: Date.now() };
+  if (typeof weeklyGoal === 'number') data.weeklyGoal = weeklyGoal;
+  await setDoc(doc(cloud.db, 'users', uid), data, { merge: true });
 }
 
 function toSession(id: string, d: Record<string, unknown>): Session {
@@ -92,6 +94,7 @@ function toSession(id: string, d: Record<string, unknown>): Session {
     date: String(d.date ?? ''),
     title: String(d.title ?? ''),
     videoId: (d.videoId as string | null) ?? null,
+    type: (d.type as Session['type']) ?? null,
     plannedTime: (d.plannedTime as string | null) ?? null,
     status: (d.status as Session['status']) ?? 'planned',
     durationMin: (d.durationMin as number | null) ?? null,
@@ -128,7 +131,7 @@ export function createCloudStore(cloud: Cloud, user: User, me: Member): DataStor
         cb(
           snap.docs.map((d) => {
             const x = d.data() as Partial<Member>;
-            return { uid: d.id, name: x.name ?? '가족', color: x.color ?? '#2A9D8F' };
+            return { uid: d.id, name: x.name ?? '가족', color: x.color ?? '#2A9D8F', weeklyGoal: x.weeklyGoal };
           })
         )
       , (e) => console.warn('members', e));
@@ -143,10 +146,11 @@ export function createCloudStore(cloud: Cloud, user: User, me: Member): DataStor
     async remove(id) {
       void deleteDoc(doc(cloud.db, 'sessions', id)).catch((e) => console.warn(e));
     },
-    async saveProfile(name, color) {
-      await saveCloudProfile(cloud, user.uid, name, color);
+    async saveProfile(name, color, weeklyGoal) {
+      await saveCloudProfile(cloud, user.uid, name, color, weeklyGoal);
       me.name = name;
       me.color = color;
+      if (typeof weeklyGoal === 'number') me.weeklyGoal = weeklyGoal;
     },
     async signOut() {
       await fbSignOut(cloud.auth);

@@ -1,5 +1,17 @@
 export type SessionStatus = 'planned' | 'done' | 'skipped';
 
+/** 운동 유형: 유산소·근력·하이브리드·회복 4분류 */
+export type WorkoutType = 'cardio' | 'strength' | 'hybrid' | 'recovery';
+
+export const WORKOUT_TYPES: WorkoutType[] = ['cardio', 'strength', 'hybrid', 'recovery'];
+
+export const TYPE_META: Record<WorkoutType, { label: string; day: string; color: string }> = {
+  cardio: { label: '유산소', day: '유산소 데이', color: '#E2533B' },
+  strength: { label: '근력', day: '근력 데이', color: '#2F6BD6' },
+  hybrid: { label: '하이브리드', day: '하이브리드 데이', color: '#8A4FD1' },
+  recovery: { label: '회복', day: '회복 데이', color: '#1E9E78' }
+};
+
 export interface Session {
   id: string;
   uid: string;
@@ -7,6 +19,7 @@ export interface Session {
   date: string;
   title: string;
   videoId?: string | null;
+  type?: WorkoutType | null;
   /** HH:mm, 선택 */
   plannedTime?: string | null;
   status: SessionStatus;
@@ -22,7 +35,11 @@ export interface Member {
   uid: string;
   name: string;
   color: string;
+  /** 주간 목표 횟수 */
+  weeklyGoal?: number;
 }
+
+export const DEFAULT_WEEKLY_GOAL = 3;
 
 export const MEMBER_COLORS = [
   '#2A9D8F', // 청록
@@ -31,5 +48,5 @@ export const MEMBER_COLORS = [
   '#8E5CC9', // 바이올렛
   '#E09F1F', // 머스터드
   '#3A8A3A', // 그린
-  '#D1477F'  // 핑크
+  '#D1477F' // 핑크
 ];

@@ -1,7 +1,8 @@
-import { useState } from 'react';
-import { Sheet, useToast } from '../components/ui';
+import { useMemo, useState } from 'react';
+import { Sheet, TypeBadge, TypePicker, useToast } from '../components/ui';
 import { longKo, todayStr } from '../lib/date';
 import { useStore } from '../lib/store/context';
+import { TYPE_META, WORKOUT_TYPES, type WorkoutType } from '../lib/types';
 import { durationMin, useVideos } from '../lib/videos/library';
 
 export function AddSession({ date, onClose }: { date: string; onClose: () => void }) {
@@ -9,14 +10,19 @@ export function AddSession({ date, onClose }: { date: string; onClose: () => voi
   const toast = useToast();
   const videos = useVideos();
   const [kind, setKind] = useState<'video' | 'custom'>(videos.length ? 'video' : 'custom');
+  const [filter, setFilter] = useState<WorkoutType | 'all'>('all');
   const [videoId, setVideoId] = useState<string | null>(null);
   const [title, setTitle] = useState('');
+  const [type, setType] = useState<WorkoutType | null>(null);
   const [minutes, setMinutes] = useState('');
   const [time, setTime] = useState('');
   const [note, setNote] = useState('');
+  const isPast = date < todayStr();
   const canBeDone = date <= todayStr();
-  const [done, setDone] = useState(false);
+  const [done, setDone] = useState(isPast);
 
+  const shown = useMemo(() => (filter === 'all' ? videos : videos.filter((v) => v.type === filter)), [videos, filter]);
+  const presentTypes = WORKOUT_TYPES.filter((t) => videos.some((v) => v.type === t));
   const picked = videos.find((v) => v.id === videoId);
   const ready = kind === 'video' ? !!picked : title.trim().length > 0;
 
@@ -27,18 +33,19 @@ export function AddSession({ date, onClose }: { date: string; onClose: () => voi
       date,
       title: kind === 'video' ? picked!.title : title.trim(),
       videoId: kind === 'video' ? picked!.id : null,
+      type: kind === 'video' ? picked!.type ?? null : type,
       plannedTime: time || null,
       status: done ? 'done' : 'planned',
       durationMin: mins,
       note: note.trim(),
       completedAt: done ? Date.now() : null
     });
-    toast(done ? '완료 기록을 추가했어요' : '운동 계획을 추가했어요');
+    toast(done ? '완료 기록을 추가했어요' : `${longKo(date)} 운동을 예약했어요`);
     onClose();
   }
 
   return (
-    <Sheet title={`${longKo(date)} 운동 추가`} onClose={onClose}>
+    <Sheet title={`${longKo(date)} ${isPast ? '운동 기록' : '운동 예약'}`} onClose={onClose}>
       <div className="seg" role="tablist" aria-label="운동 종류">
         <button role="tab" aria-selected={kind === 'video'} className={kind === 'video' ? 'on' : ''} onClick={() => setKind('video')}>
           가이드 영상
@@ -50,30 +57,61 @@ export function AddSession({ date, onClose }: { date: string; onClose: () => voi
 
       {kind === 'video' ? (
         videos.length ? (
-          <ul className="pick-list" role="listbox" aria-label="영상 선택">
-            {videos.map((v) => (
-              <li key={v.id}>
-                <button role="option" aria-selected={v.id === videoId} className={`pick ${v.id === videoId ? 'on' : ''}`} onClick={() => setVideoId(v.id)}>
-                  <span className="pick-title">{v.title}</span>
-                  <span className="pick-sub">{durationMin(v) ? `${durationMin(v)}분` : ''}</span>
+          <>
+            {presentTypes.length > 1 && (
+              <div className="filter-row" role="radiogroup" aria-label="유형으로 거르기">
+                <button role="radio" aria-checked={filter === 'all'} className={`chip-btn ${filter === 'all' ? 'on' : ''}`} onClick={() => setFilter('all')}>
+                  전체
                 </button>
-              </li>
-            ))}
-          </ul>
+                {presentTypes.map((t) => (
+                  <button
+                    key={t}
+                    role="radio"
+                    aria-checked={filter === t}
+                    className={`chip-btn ${filter === t ? 'on' : ''}`}
+                    style={{ ['--type' as string]: TYPE_META[t].color }}
+                    onClick={() => setFilter(t)}
+                  >
+                    <span className="type-dot" aria-hidden="true" />
+                    {TYPE_META[t].label}
+                  </button>
+                ))}
+              </div>
+            )}
+            <ul className="pick-list" role="listbox" aria-label="영상 선택">
+              {shown.map((v) => (
+                <li key={v.id}>
+                  <button role="option" aria-selected={v.id === videoId} className={`pick ${v.id === videoId ? 'on' : ''}`} onClick={() => setVideoId(v.id)}>
+                    <span className="pick-main">
+                      <span className="pick-title">{v.title}</span>
+                      <TypeBadge type={v.type} size="sm" />
+                    </span>
+                    <span className="pick-sub">{durationMin(v) ? `${durationMin(v)}분` : ''}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </>
         ) : (
-          <p className="hint">아직 가져온 영상이 없어요. 영상 탭에서 먼저 가져오거나, 직접 입력으로 추가하세요.</p>
+          <p className="hint">아직 가져온 영상이 없어요. 영상 탭에서 먼저 가져오거나, 직접 입력으로 예약하세요.</p>
         )
       ) : (
-        <div className="field-row">
-          <label className="field grow">
-            <span>운동 이름</span>
-            <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="예: 걷기, 스트레칭" maxLength={40} />
-          </label>
-          <label className="field mins">
-            <span>시간(분)</span>
-            <input inputMode="numeric" pattern="[0-9]*" value={minutes} onChange={(e) => setMinutes(e.target.value.replace(/\D/g, '').slice(0, 3))} placeholder="30" />
-          </label>
-        </div>
+        <>
+          <div className="field-row">
+            <label className="field grow">
+              <span>운동 이름</span>
+              <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="예: 걷기, 스트레칭" maxLength={40} />
+            </label>
+            <label className="field mins">
+              <span>시간(분)</span>
+              <input inputMode="numeric" pattern="[0-9]*" value={minutes} onChange={(e) => setMinutes(e.target.value.replace(/\D/g, '').slice(0, 3))} placeholder="30" />
+            </label>
+          </div>
+          <div className="field">
+            <span>운동 유형</span>
+            <TypePicker value={type} onChange={setType} />
+          </div>
+        </>
       )}
 
       <div className="field-row">
@@ -96,7 +134,7 @@ export function AddSession({ date, onClose }: { date: string; onClose: () => voi
       )}
 
       <button className="btn primary block" disabled={!ready} onClick={save}>
-        {done ? '완료 기록 추가' : '계획 추가'}
+        {done ? '완료 기록 추가' : '예약하기'}
       </button>
     </Sheet>
   );

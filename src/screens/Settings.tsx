@@ -3,7 +3,7 @@ import { IconClose } from '../components/Icons';
 import { fmtBytes, isStandalone, useToast } from '../components/ui';
 import { clearFirebaseConfig, envConfig, saveFirebaseConfigText } from '../lib/config';
 import { useStore } from '../lib/store/context';
-import { MEMBER_COLORS } from '../lib/types';
+import { DEFAULT_WEEKLY_GOAL, MEMBER_COLORS } from '../lib/types';
 import { requestPersist, storageInfo, type StorageInfo } from '../lib/videos/storage';
 
 export function Settings({ onClose }: { onClose: () => void }) {
@@ -11,6 +11,7 @@ export function Settings({ onClose }: { onClose: () => void }) {
   const toast = useToast();
   const [name, setName] = useState(store.me.name);
   const [color, setColor] = useState(store.me.color);
+  const [goal, setGoal] = useState(store.me.weeklyGoal ?? DEFAULT_WEEKLY_GOAL);
   const [info, setInfo] = useState<StorageInfo | null>(null);
   const [cfgText, setCfgText] = useState('');
   const [cfgErr, setCfgErr] = useState('');
@@ -26,7 +27,7 @@ export function Settings({ onClose }: { onClose: () => void }) {
   }, [onClose]);
 
   async function saveProfile() {
-    await store.saveProfile(name.trim() || store.me.name, color);
+    await store.saveProfile(name.trim() || store.me.name, color, goal);
     toast('프로필을 저장했어요');
   }
 
@@ -65,6 +66,18 @@ export function Settings({ onClose }: { onClose: () => void }) {
                 onClick={() => setColor(c)}
               />
             ))}
+          </div>
+          <div className="field">
+            <span>주간 목표(가족에게도 보여요)</span>
+            <div className="stepper" role="group" aria-label="주간 목표 횟수">
+              <button className="icon-btn" aria-label="목표 줄이기" disabled={goal <= 1} onClick={() => setGoal((g) => Math.max(1, g - 1))}>
+                −
+              </button>
+              <span className="num stepper-val">주 {goal}회</span>
+              <button className="icon-btn" aria-label="목표 늘리기" disabled={goal >= 7} onClick={() => setGoal((g) => Math.min(7, g + 1))}>
+                +
+              </button>
+            </div>
           </div>
           <button className="btn block" onClick={saveProfile}>
             프로필 저장

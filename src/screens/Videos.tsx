@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { IconDownload, IconMore, IconPlay } from '../components/Icons';
-import { Sheet, fmtBytes, useToast } from '../components/ui';
+import { Sheet, TypeBadge, TypePicker, fmtBytes, useToast } from '../components/ui';
 import { fmtClock } from '../lib/date';
+import { TYPE_META, WORKOUT_TYPES, type WorkoutType } from '../lib/types';
 import {
   NotEnoughSpaceError,
   durationMin,
@@ -9,6 +10,7 @@ import {
   importVideo,
   removeVideo,
   renameVideo,
+  setVideoType,
   useVideos,
   type VideoMeta
 } from '../lib/videos/library';
@@ -29,6 +31,7 @@ export function Videos({ onPlay }: { onPlay: (videoId: string) => void }) {
   const [info, setInfo] = useState<StorageInfo | null>(null);
   const [menuFor, setMenuFor] = useState<VideoMeta | null>(null);
   const [showHelp, setShowHelp] = useState(false);
+  const [filter, setFilter] = useState<WorkoutType | 'all'>('all');
 
   useEffect(() => {
     storageInfo().then(setInfo);
@@ -58,28 +61,65 @@ export function Videos({ onPlay }: { onPlay: (videoId: string) => void }) {
     setTimeout(() => setJobs((js) => js.filter((j) => j.error)), 2500);
   }
 
+  const presentTypes = WORKOUT_TYPES.filter((t) => videos.some((v) => v.type === t));
+  const shown = useMemo(() => (filter === 'all' ? videos : videos.filter((v) => v.type === filter)), [videos, filter]);
+  const resumeList = videos
+    .map((v) => ({ v, at: getResume(v.id) }))
+    .filter(({ v, at }) => at > 30 && (!v.durationSec || at < v.durationSec - 60));
+  const featured = resumeList[0];
   const totalSize = videos.reduce((a, v) => a + v.size, 0);
 
   return (
     <div className="screen videos">
       <header className="screen-head">
-        <h1>운동 영상</h1>
+        <h1>영상</h1>
         <p className="screen-sub">
-          {videos.length ? `이 기기에 ${videos.length}개 · ${fmtBytes(totalSize)}` : '영상은 이 기기 안에만 저장돼요'}
+          {videos.length ? `이 기기에 ${videos.length}개, ${fmtBytes(totalSize)}` : '영상은 이 기기 안에만 저장돼요'}
         </p>
       </header>
 
-      <input
-        ref={inputRef}
-        type="file"
-        accept="video/mp4,video/quicktime,video/*"
-        multiple
-        hidden
-        onChange={(e) => onFiles(e.target.files)}
-      />
-      <button className="btn primary block" disabled={busy} onClick={() => inputRef.current?.click()}>
-        <IconDownload /> {busy ? '저장하는 중…' : '영상 가져오기'}
-      </button>
+      {featured && (
+        <button className="feature" onClick={() => onPlay(featured.v.id)} aria-label={`${featured.v.title} 이어보기`}>
+          <span className="feature-thumb">
+            {featured.v.thumb ? <img src={featured.v.thumb} alt="" /> : null}
+            <span className="feature-shade" />
+            <span className="feature-text">
+              <span className="feature-kicker">이어서 보기</span>
+              <span className="feature-title">{featured.v.title}</span>
+              <span className="feature-sub num">
+                {fmtClock(featured.at)} / {featured.v.durationSec ? fmtClock(featured.v.durationSec) : '--:--'}
+              </span>
+            </span>
+            <span className="feature-play">
+              <IconPlay />
+            </span>
+            {featured.v.durationSec ? (
+              <span className="feature-progress" style={{ width: `${Math.min(100, (featured.at / featured.v.durationSec) * 100)}%` }} />
+            ) : null}
+          </span>
+        </button>
+      )}
+
+      {presentTypes.length > 0 && (
+        <div className="filter-row" role="radiogroup" aria-label="유형으로 거르기">
+          <button role="radio" aria-checked={filter === 'all'} className={`chip-btn ${filter === 'all' ? 'on' : ''}`} onClick={() => setFilter('all')}>
+            전체 {videos.length}
+          </button>
+          {presentTypes.map((t) => (
+            <button
+              key={t}
+              role="radio"
+              aria-checked={filter === t}
+              className={`chip-btn ${filter === t ? 'on' : ''}`}
+              style={{ ['--type' as string]: TYPE_META[t].color }}
+              onClick={() => setFilter(t)}
+            >
+              <span className="type-dot" aria-hidden="true" />
+              {TYPE_META[t].label} {videos.filter((v) => v.type === t).length}
+            </button>
+          ))}
+        </div>
+      )}
 
       {jobs.length > 0 && (
         <ul className="jobs" aria-live="polite">
@@ -100,28 +140,32 @@ export function Videos({ onPlay }: { onPlay: (videoId: string) => void }) {
 
       {videos.length === 0 ? (
         <div className="empty">
-          <p>먼저 영상을 iPhone의 ‘파일’ 앱에 옮긴 뒤, 위 버튼으로 가져오세요.</p>
+          <p>먼저 영상을 iPhone의 ‘파일’ 앱에 옮긴 뒤, 아래 버튼으로 가져오세요.</p>
           <button className="link" onClick={() => setShowHelp(true)}>
             영상 옮기는 방법
           </button>
         </div>
       ) : (
-        <ul className="video-grid">
-          {videos.map((v) => {
+        <ul className="video-list">
+          {shown.map((v) => {
             const resume = getResume(v.id);
             return (
-              <li key={v.id} className="video-card">
+              <li key={v.id} className="video-row">
                 <button className="video-open" onClick={() => onPlay(v.id)} aria-label={`${v.title} 재생`}>
                   <span className="thumb">
                     {v.thumb ? <img src={v.thumb} alt="" /> : <span className="thumb-fallback">{v.title.slice(0, 1)}</span>}
-                    <span className="thumb-play">
-                      <IconPlay />
-                    </span>
-                    {v.durationSec ? <span className="thumb-dur">{fmtClock(v.durationSec)}</span> : null}
+                    {v.durationSec ? <span className="thumb-dur num">{fmtClock(v.durationSec)}</span> : null}
+                    {v.durationSec && resume > 30 ? (
+                      <span className="thumb-progress" style={{ width: `${Math.min(100, (resume / v.durationSec) * 100)}%` }} />
+                    ) : null}
                   </span>
-                  <span className="video-title">{v.title}</span>
-                  <span className="video-sub">
-                    {resume > 30 ? `${fmtClock(resume)}부터 이어보기` : durationMin(v) ? `${durationMin(v)}분` : v.series ?? ''}
+                  <span className="video-info">
+                    <TypeBadge type={v.type} size="sm" />
+                    <span className="video-title">{v.title}</span>
+                    <span className="video-sub">
+                      {durationMin(v) ? `${durationMin(v)}분` : ''}
+                      {v.series ? ` ${v.series}` : ''}
+                    </span>
                   </span>
                 </button>
                 <button className="icon-btn video-more" aria-label={`${v.title} 관리`} onClick={() => setMenuFor(v)}>
@@ -133,11 +177,23 @@ export function Videos({ onPlay }: { onPlay: (videoId: string) => void }) {
         </ul>
       )}
 
+      <input
+        ref={inputRef}
+        type="file"
+        accept="video/mp4,video/quicktime,video/*"
+        multiple
+        hidden
+        onChange={(e) => onFiles(e.target.files)}
+      />
+      <button className="btn primary block" disabled={busy} onClick={() => inputRef.current?.click()}>
+        <IconDownload /> {busy ? '저장하는 중…' : '영상 가져오기'}
+      </button>
+
       <section className="storage-note">
         {info && info.quota > 0 && (
           <p>
-            저장 공간: {fmtBytes(info.usage)} 사용 / 앱에 허용된 공간 {fmtBytes(info.quota)}
-            {info.persisted === false ? ' · 영구 보관 미승인' : ''}
+            저장 공간: {fmtBytes(info.usage)} 사용, 앱에 허용된 공간 {fmtBytes(info.quota)}
+            {info.persisted === false ? ' (영구 보관 미승인)' : ''}
           </p>
         )}
         <button className="link" onClick={() => setShowHelp(true)}>
@@ -154,6 +210,7 @@ export function Videos({ onPlay }: { onPlay: (videoId: string) => void }) {
 function VideoMenu({ v, onClose }: { v: VideoMeta; onClose: () => void }) {
   const toast = useToast();
   const [title, setTitle] = useState(v.title);
+  const [type, setType] = useState<WorkoutType | null>(v.type ?? null);
   const [confirmDel, setConfirmDel] = useState(false);
   return (
     <Sheet title={v.title} onClose={onClose}>
@@ -161,19 +218,24 @@ function VideoMenu({ v, onClose }: { v: VideoMeta; onClose: () => void }) {
         <span>표시 이름</span>
         <input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={40} />
       </label>
+      <div className="field">
+        <span>운동 유형</span>
+        <TypePicker value={type} onChange={setType} />
+      </div>
       <button
-        className="btn block"
+        className="btn primary block"
         disabled={!title.trim()}
         onClick={() => {
           renameVideo(v.id, title.trim());
-          toast('이름을 바꿨어요');
+          setVideoType(v.id, type);
+          toast('저장했어요');
           onClose();
         }}
       >
-        이름 저장
+        저장
       </button>
       <p className="hint">
-        {v.fileName} · {fmtBytes(v.size)} · {v.backend === 'opfs' ? '앱 파일 저장소' : '앱 데이터베이스'}에 보관 중
+        {v.fileName}, {fmtBytes(v.size)}, {v.backend === 'opfs' ? '앱 파일 저장소' : '앱 데이터베이스'}에 보관 중
       </p>
       {confirmDel ? (
         <button
