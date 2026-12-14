@@ -20,11 +20,14 @@ Firebase 설정이 없으면 "이 기기에만 저장" 모드로 동작합니다
 
 ## 배포
 
-1. Firebase 프로젝트를 만들고 이메일/비밀번호 로그인, Firestore(서울 asia-northeast3)를 켭니다.
-2. `firestore.rules`의 `familyEmails()`에 가족 이메일을 적어 Firestore 규칙에 게시합니다.
-3. Authentication → 사용자에서 가족 계정을 직접 만듭니다(앱에는 회원가입 화면이 없음).
-4. 이 저장소를 Vercel에 Import 하고, 환경 변수 `VITE_FIREBASE_CONFIG`에 Firebase 웹 앱의 `firebaseConfig`를 붙여넣고 배포합니다.
-5. 각 iPhone Safari에서 배포 주소 열기 → 공유 → 홈 화면에 추가 → 로그인 → 영상 가져오기.
+1. Firebase 프로젝트를 만들고 이메일/비밀번호 로그인, Firestore(서울 asia-northeast3, 프로덕션 모드)를 켭니다.
+2. Firestore에 `families` 컬렉션을 만들고, 문서 ID를 가족 초대 코드(대문자·숫자 6~20자, 예: `KQ7324H2`)로 정합니다. 필드는 아무거나 하나(예: `name`).
+3. `firestore.rules`를 Firestore 규칙에 붙여넣고 게시합니다. 규칙은 `families/{초대 코드}` 문서가 있을 때만 가입(`members/{uid}`)을 허용합니다.
+4. 이 저장소를 Vercel에 Import 하고, 환경 변수 `VITE_FIREBASE_CONFIG`에 Firebase 웹 앱의 `firebaseConfig`를 붙여넣고 다시 배포합니다.
+5. Authentication → 설정 → 승인된 도메인에 Vercel 주소를 추가합니다.
+6. 각 iPhone Safari에서 배포 주소 열기 → 공유 → 홈 화면에 추가 → 가입하기(초대 코드·이메일·비밀번호·이름·프로필 사진) → 영상 가져오기.
+
+프로필 사진은 192px JPEG(60KB 이하)로 줄여 Firestore 프로필 문서에 저장합니다. Cloud Storage는 쓰지 않습니다.
 
 ## 개발
 
