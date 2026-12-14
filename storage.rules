@@ -1,0 +1,29 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    // 가족 초대 코드로 가입한 사람(Firestore members/{uid} 문서가 있는 사람)만
+    function isMember() {
+      return request.auth != null
+        && firestore.exists(/databases/(default)/documents/members/$(request.auth.uid));
+    }
+
+    // 영상 파일: videos/{올린 사람 uid}/{영상 id}.mp4
+    match /videos/{uid}/{fileName} {
+      allow get: if isMember();
+      allow list: if false;
+      // 자기 폴더에만, 동영상 파일만, 1GB 미만만 올릴 수 있다
+      allow create: if isMember()
+        && request.auth.uid == uid
+        && request.resource.size < 1024 * 1024 * 1024
+        && request.resource.contentType.matches('video/.*');
+      allow update: if false;
+      // 지우기는 올린 사람만
+      allow delete: if isMember() && request.auth.uid == uid;
+    }
+
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

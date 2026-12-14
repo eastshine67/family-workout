@@ -5,16 +5,24 @@ import { fmtClock, todayStr, weekStart } from '../lib/date';
 import { currentStreak } from '../lib/stats';
 import { DEFAULT_WEEKLY_GOAL } from '../lib/types';
 import { useMySessions, useStore } from '../lib/store/context';
-import { durationMin, getResume, getVideo, setResume } from '../lib/videos/library';
+import { durationMin, getRemoteService, getResume, remoteUrl, setResume, useVideos } from '../lib/videos/library';
 import { getVideoFile } from '../lib/videos/storage';
 
+type Problem = 'missing' | 'offline' | null;
+
 export function Player({ videoId, sessionId, onClose }: { videoId: string; sessionId?: string; onClose: () => void }) {
-  const v = getVideo(videoId);
+  const videos = useVideos();
+  const v = videos.find((x) => x.id === videoId);
   const store = useStore();
   const mine = useMySessions();
   const ref = useRef<HTMLVideoElement>(null);
-  const [url, setUrl] = useState<string | null>(null);
-  const [missing, setMissing] = useState(false);
+  const [src, setSrc] = useState<{ url: string; type: string; streaming: boolean } | null>(null);
+  const [problem, setProblem] = useState<Problem>(null);
+  const missing = problem !== null;
+  const cloud = !!getRemoteService();
+  // 재생 소스는 영상이 이 기기에 있는지/서버에 있는지가 바뀔 때만 다시 고른다
+  const hasLocal = !!v?.local;
+  const hasRemote = !!v?.remote;
   const [resumeAt] = useState(() => getResume(videoId));
   const [askResume, setAskResume] = useState(false);
   const [ended, setEnded] = useState(false);
@@ -28,15 +36,41 @@ export function Player({ videoId, sessionId, onClose }: { videoId: string; sessi
   useEffect(() => {
     let alive = true;
     let objectUrl: string | null = null;
-    (async () => {
-      if (!v) return setMissing(true);
-      const blob = await getVideoFile(v.id, v.backend);
-      if (!alive) return;
-      if (!blob) return setMissing(true);
-      objectUrl = URL.createObjectURL(blob);
-      setUrl(objectUrl);
-      const total = v.durationSec ?? 0;
+    const ready = () => {
+      const total = v?.durationSec ?? 0;
       if (resumeAt > 30 && (!total || resumeAt < total - 60)) setAskResume(true);
+    };
+    (async () => {
+      setProblem(null);
+      if (!v) {
+        // 가족 서버 목록이 아직 도착하지 않았을 수 있어 잠시 기다린다
+        // (목록이 도착하면 이 효과가 다시 실행되며 alive가 false가 된다)
+        if (cloud) await new Promise((r) => setTimeout(r, 2500));
+        if (alive) setProblem('missing');
+        return;
+      }
+      if (v.local) {
+        const blob = await getVideoFile(v.id, v.local.backend);
+        if (!alive) return;
+        if (blob) {
+          objectUrl = URL.createObjectURL(blob);
+          setSrc({ url: objectUrl, type: 'video/mp4', streaming: false });
+          return ready();
+        }
+      }
+      if (v.remote) {
+        try {
+          const url = await remoteUrl(v.remote);
+          if (!alive) return;
+          setSrc({ url, type: v.remote.contentType || 'video/mp4', streaming: true });
+          return ready();
+        } catch (e) {
+          console.warn(e);
+          if (alive) setProblem('offline');
+          return;
+        }
+      }
+      if (alive) setProblem('missing');
     })();
     return () => {
       alive = false;
@@ -45,7 +79,7 @@ export function Player({ videoId, sessionId, onClose }: { videoId: string; sessi
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [videoId]);
+  }, [videoId, hasLocal, hasRemote]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
@@ -106,13 +140,19 @@ export function Player({ videoId, sessionId, onClose }: { videoId: string; sessi
       </div>
 
       <div className="player-stage">
-        {missing ? (
+        {problem === 'offline' ? (
           <div className="player-missing">
-            <p>이 기기에서 영상을 찾을 수 없어요.</p>
-            <p className="hint">영상 탭에서 다시 가져오면 이어서 쓸 수 있어요.</p>
+            <p>가족 서버에서 영상을 불러오지 못했어요.</p>
+            <p className="hint">인터넷 연결을 확인해 주세요. 자주 보는 영상은 영상 메뉴에서 ‘iPhone에 저장’하면 인터넷 없이 볼 수 있어요.</p>
           </div>
-        ) : url ? (
+        ) : problem === 'missing' ? (
+          <div className="player-missing">
+            <p>{cloud ? '가족 서버에도, 이 iPhone에도 없는 영상이에요.' : '이 기기에서 영상을 찾을 수 없어요.'}</p>
+            <p className="hint">{cloud ? '영상 탭에서 다시 올리면 이어서 쓸 수 있어요.' : '영상 탭에서 다시 가져오면 이어서 쓸 수 있어요.'}</p>
+          </div>
+        ) : src ? (
           <video
+            key={src.url}
             ref={ref}
             controls
             playsInline
@@ -120,9 +160,10 @@ export function Player({ videoId, sessionId, onClose }: { videoId: string; sessi
             onTimeUpdate={onTime}
             onPause={() => ref.current && setResume(videoId, ref.current.currentTime)}
             onEnded={() => setEnded(true)}
+            onError={() => src.streaming && setProblem('offline')}
           >
             {/* iOS 17.4.1에서 src 속성의 blob URL 재생이 실패한 사례가 있어 source 태그로 지정 */}
-            <source src={url} type="video/mp4" />
+            <source src={src.url} type={src.type} onError={() => src.streaming && setProblem('offline')} />
           </video>
         ) : (
           <div className="player-loading">불러오는 중…</div>

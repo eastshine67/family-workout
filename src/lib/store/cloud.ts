@@ -28,6 +28,8 @@ import {
 } from 'firebase/firestore';
 import type { FirebaseWebConfig } from '../config';
 import { DEFAULT_WEEKLY_GOAL, autoColor, type Member, type NewSession, type ProfilePatch, type Session } from '../types';
+import { createFirebaseVideos } from '../videos/remote-firebase';
+import type { RemoteVideoService } from '../videos/remote';
 import type { DataStore } from './types';
 
 interface Cloud {
@@ -181,12 +183,19 @@ function clean<T extends object>(o: T): T {
   return Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as T;
 }
 
-export function createCloudStore(cloud: Cloud, user: User, me: Member): DataStore {
+/** 가족 서버 영상 서비스. Firebase 설정에 storageBucket이 없으면 만들지 않는다(영상은 기기 저장만). */
+export function createCloudVideos(cloud: Cloud, uid: string): RemoteVideoService | undefined {
+  if (!cloud.app.options.storageBucket) return undefined;
+  return createFirebaseVideos(cloud.app, cloud.db, uid);
+}
+
+export function createCloudStore(cloud: Cloud, user: User, me: Member, videos?: RemoteVideoService): DataStore {
   const col = collection(cloud.db, 'sessions');
   return {
     mode: 'cloud',
     me,
     email: user.email,
+    videos,
     subscribeMine(cb) {
       // 단일 필드 조건만 사용 → 복합 색인 설정 불필요
       return onSnapshot(query(col, where('uid', '==', user.uid)), (snap) =>

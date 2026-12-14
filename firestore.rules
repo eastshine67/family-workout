@@ -41,6 +41,22 @@ service cloud.firestore {
     }
 
     // 가족 초대 코드: 관리자가 콘솔에서만 만들고 지움
+    function validVideo(d) {
+      return d.title is string
+        && d.title.size() > 0
+        && d.title.size() <= 60
+        && (d.type == null || d.type in ['cardio', 'strength', 'hybrid', 'recovery'])
+        && d.size is int
+        && d.size > 0
+        && d.size <= 1073741824
+        && d.fileName is string
+        && d.fileName.size() <= 200
+        && d.contentType is string
+        && d.contentType.matches('video/.*')
+        && (d.durationSec == null || d.durationSec is number)
+        && (d.thumb == null || (d.thumb is string && d.thumb.size() <= 150000));
+    }
+
     match /families/{code} {
       allow read, write: if false;
     }
@@ -79,6 +95,20 @@ service cloud.firestore {
     }
 
     // 그 밖의 모든 경로는 차단
+    // 가족 서버 영상 목록. 파일은 Storage의 videos/{올린 사람 uid}/{id}.mp4
+    match /videos/{id} {
+      allow read: if isMember();
+      allow create: if isMember()
+        && request.resource.data.uploadedBy == request.auth.uid
+        && request.resource.data.path == 'videos/' + request.auth.uid + '/' + id + '.mp4'
+        && validVideo(request.resource.data);
+      // 이름·유형은 가족 누구나 바꿀 수 있고, 나머지 정보는 바꿀 수 없다
+      allow update: if isMember()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title', 'type', 'updatedAt'])
+        && validVideo(request.resource.data);
+      allow delete: if isMember() && resource.data.uploadedBy == request.auth.uid;
+    }
+
     match /{document=**} {
       allow read, write: if false;
     }

@@ -1,11 +1,12 @@
 import type { User } from 'firebase/auth';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import { IconCalendar, IconFamily, IconGear, IconHome, IconStats, IconVideo } from './components/Icons';
 import { Avatar, ToastProvider } from './components/ui';
 import { getFirebaseConfig, isDemoBuild, type FirebaseWebConfig } from './lib/config';
 import {
   cloudSignOut,
   createCloudStore,
+  createCloudVideos,
   initCloud,
   saveCloudProfile,
   watchAuth,
@@ -16,6 +17,7 @@ import {
 import { StoreProvider, useStore } from './lib/store/context';
 import { createLocalStore, getLocalProfile, saveLocalProfile, seedDemo } from './lib/store/local';
 import { autoColor, type Member } from './lib/types';
+import { attachRemote } from './lib/videos/library';
 import { APP_NAME, AuthScreen, JoinFamily, ProfileSetup, Splash } from './screens/Auth';
 import { Family } from './screens/Family';
 import { Player } from './screens/Player';
@@ -74,11 +76,13 @@ function CloudUser({ cloud, user }: { cloud: Cloud; user: User }) {
   const [attempt, setAttempt] = useState(0);
   useEffect(() => watchProfile(cloud, user.uid, setProfile), [cloud, user.uid, attempt]);
   const member = profile.kind === 'ok' ? profile.member : null;
+  // 영상 서비스는 로그인한 사람마다 하나(프로필이 바뀌어도 올리던 영상이 끊기지 않게)
+  const videos = useMemo(() => createCloudVideos(cloud, user.uid), [cloud, user.uid]);
   const store = useMemo(
-    () => (member ? createCloudStore(cloud, user, { ...member }) : null),
+    () => (member ? createCloudStore(cloud, user, { ...member }, videos) : null),
     // 이름·사진·목표가 바뀌면 새로 만든다
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [cloud, user.uid, member?.name, member?.photo, member?.weeklyGoal]
+    [cloud, user.uid, videos, member?.name, member?.photo, member?.weeklyGoal]
   );
 
   if (profile.kind === 'loading') return <Splash />;
@@ -129,6 +133,23 @@ function Shell() {
   const openPlayer = useCallback((videoId: string, sessionId?: string) => setPlayer({ videoId, sessionId }), []);
   const closePlayer = useCallback(() => setPlayer(null), []);
   const closeSettings = useCallback(() => setSettings(false), []);
+  const remote = store.videos ?? null;
+  const uid = store.me.uid;
+
+  // 가족 서버 영상 목록 연결. 미리보기 빌드는 가짜 서버로 화면 흐름을 보여 준다.
+  useLayoutEffect(() => {
+    if (remote) return attachRemote(remote);
+    if (!isDemoBuild) return attachRemote(null);
+    let alive = true;
+    let off = () => {};
+    void import('./lib/videos/remote-mock').then((m) => {
+      if (alive) off = attachRemote(m.createMockVideos(uid));
+    });
+    return () => {
+      alive = false;
+      off();
+    };
+  }, [remote, uid]);
 
   useEffect(() => {
     window.scrollTo(0, 0);

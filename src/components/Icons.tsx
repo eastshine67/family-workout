@@ -103,6 +103,11 @@ export const IconDownload = (p: SVGProps<SVGSVGElement>) => (
     <path d="M12 4v11M7.5 10.5L12 15l4.5-4.5M4.5 19.5h15" />
   </svg>
 );
+export const IconUpload = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base(p)}>
+    <path d="M12 15.5V4.5M7.5 9L12 4.5 16.5 9M4.5 19.5h15" />
+  </svg>
+);
 export const IconShare = (p: SVGProps<SVGSVGElement>) => (
   <svg {...base(p)}>
     <path d="M12 3.5v11M8 7.5l4-4 4 4" />

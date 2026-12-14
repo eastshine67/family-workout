@@ -1,5 +1,5 @@
-// 영상 파일 저장소: 1순위 OPFS(앱 내부 파일 저장소), 실패 시 IndexedDB.
-// 영상은 어떤 서버로도 전송되지 않는다.
+// 이 기기의 영상 파일 저장소: 1순위 OPFS(앱 내부 파일 저장소), 실패 시 IndexedDB.
+// 가족 서버로 올리는 일은 remote-*.ts가 맡고, 여기는 기기 안 저장만 다룬다.
 
 export type Backend = 'opfs' | 'idb';
 
@@ -116,6 +116,146 @@ export async function saveVideoFile(id: string, file: File, onProgress: (p: numb
   await idbOp('readwrite', (s) => s.put(file, id));
   onProgress(1);
   return 'idb';
+}
+
+// ---------- 내려받는 데이터를 조각으로 저장 ----------
+
+interface ChunkWriter {
+  backend: Backend;
+  write(chunk: Uint8Array<ArrayBuffer>): Promise<void>;
+  close(): Promise<void>;
+  abort(): Promise<void>;
+}
+
+/** iOS 16.4~18: 워커에 4MB씩 모아 보내고, 쓰기가 끝났다는 응답을 받은 뒤 다음 조각을 보낸다. */
+function workerWriter(name: string): Promise<ChunkWriter> {
+  const worker = new Worker(new URL('./opfs-worker.ts', import.meta.url), { type: 'module' });
+  let pending: { resolve: () => void; reject: (e: Error) => void } | null = null;
+  worker.onmessage = (e: MessageEvent<{ type: string; message?: string }>) => {
+    const p = pending;
+    pending = null;
+    if (!p) return;
+    if (e.data.type === 'error') p.reject(new Error(e.data.message));
+    else p.resolve();
+  };
+  worker.onerror = (e) => {
+    pending?.reject(new Error(e.message || 'worker error'));
+    pending = null;
+  };
+  const send = (msg: unknown, transfer: Transferable[] = []) =>
+    new Promise<void>((resolve, reject) => {
+      pending = { resolve, reject };
+      worker.postMessage(msg, transfer);
+    });
+  let parts: Uint8Array<ArrayBuffer>[] = [];
+  let partBytes = 0;
+  const flush = async () => {
+    if (!partBytes) return;
+    const buf = new Uint8Array(partBytes);
+    let o = 0;
+    for (const p of parts) {
+      buf.set(p, o);
+      o += p.length;
+    }
+    parts = [];
+    partBytes = 0;
+    await send({ op: 'chunk', buf: buf.buffer }, [buf.buffer]);
+  };
+  return send({ op: 'open', name }).then(() => ({
+    backend: 'opfs' as const,
+    async write(chunk) {
+      parts.push(chunk);
+      partBytes += chunk.length;
+      if (partBytes >= 4 * 1024 * 1024) await flush();
+    },
+    async close() {
+      await flush();
+      await send({ op: 'close' });
+      worker.terminate();
+    },
+    async abort() {
+      try {
+        await send({ op: 'abort' });
+      } finally {
+        worker.terminate();
+      }
+    }
+  }));
+}
+
+async function openWriter(id: string): Promise<ChunkWriter> {
+  const dir = await opfsDir();
+  if (dir) {
+    const name = fileName(id);
+    try {
+      const fh = (await dir.getFileHandle(name, { create: true })) as WritableHandle;
+      if (typeof fh.createWritable === 'function') {
+        const w = await fh.createWritable();
+        return {
+          backend: 'opfs',
+          write: (c) => w.write(new Blob([c])),
+          close: () => w.close(),
+          abort: async () => {
+            await w.abort?.();
+          }
+        };
+      }
+      return await workerWriter(name);
+    } catch (e) {
+      console.warn('OPFS를 쓸 수 없어 IndexedDB로 저장', e);
+    }
+  }
+  // 마지막 수단: 메모리에 모았다가 IndexedDB에 한 번에 저장
+  const parts: Uint8Array<ArrayBuffer>[] = [];
+  return {
+    backend: 'idb',
+    async write(c) {
+      parts.push(c);
+    },
+    async close() {
+      await idbOp('readwrite', (s) => s.put(new Blob(parts, { type: 'video/mp4' }), id));
+    },
+    async abort() {
+      parts.length = 0;
+    }
+  };
+}
+
+/** 서버에서 받은 영상을 이 기기에 저장. 크기가 맞지 않거나 중간에 멈추면 저장한 조각을 지운다. */
+export async function saveVideoStream(
+  id: string,
+  body: ReadableStream<Uint8Array<ArrayBuffer>>,
+  size: number,
+  onProgress: (p: number) => void,
+  signal: AbortSignal
+): Promise<Backend> {
+  const writer = await openWriter(id);
+  const reader = body.getReader();
+  let got = 0;
+  try {
+    for (;;) {
+      if (signal.aborted) throw new DOMException('canceled', 'AbortError');
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (!value?.length) continue;
+      await writer.write(value);
+      got += value.length;
+      if (size) onProgress(Math.min(1, got / size));
+    }
+    if (size && got !== size) throw new Error(`size mismatch ${got} != ${size}`);
+    await writer.close();
+    onProgress(1);
+    return writer.backend;
+  } catch (e) {
+    try {
+      await reader.cancel();
+    } catch {
+      /* noop */
+    }
+    await writer.abort().catch(() => {});
+    await deleteVideoFile(id, writer.backend);
+    throw e;
+  }
 }
 
 export async function getVideoFile(id: string, backend: Backend): Promise<Blob | null> {

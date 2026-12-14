@@ -1,4 +1,5 @@
 import type { Member, NewSession, ProfilePatch, Session } from '../types';
+import type { RemoteVideoService } from '../videos/remote';
 
 export type Unsubscribe = () => void;
 
@@ -16,5 +17,7 @@ export interface DataStore {
   saveProfile(patch: ProfilePatch): Promise<void>;
   /** 가족 초대 코드(가족 공유 모드에서만) */
   getInviteCode?(): Promise<string | null>;
+  /** 가족 서버 영상(가족 공유 모드에서 Storage가 설정된 경우) */
+  videos?: RemoteVideoService;
   signOut?(): Promise<void>;
 }
