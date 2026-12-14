@@ -1,11 +1,14 @@
+import { isDemoBuild } from '../config';
 import { addDays, todayStr, weekStart } from '../date';
 import type { Member, NewSession, Session, WorkoutType } from '../types';
 import { DEFAULT_WEEKLY_GOAL, MEMBER_COLORS } from '../types';
 import type { DataStore } from './types';
 
-const SKEY = 'fw.local.sessions';
-const PKEY = 'fw.local.profile';
-const DKEY = 'fw.local.demoMembers';
+// 미리보기(데모) 빌드는 저장 공간을 분리해, 화면 구조가 바뀌어도 새 예시 데이터로 시작한다.
+const NS = isDemoBuild ? 'fw.demo2.' : 'fw.local.';
+const SKEY = `${NS}sessions`;
+const PKEY = `${NS}profile`;
+const DKEY = `${NS}demoMembers`;
 
 function read<T>(key: string, fallback: T): T {
   try {
