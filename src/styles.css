@@ -1,18 +1,24 @@
 /* 우리 가족 운동앱 — 가족 점수판 콘셉트
-   색 = 사람(가족마다 고유색), 노랑 = 지금 할 일/오늘, 숫자 = 콘덴스드 서체 */
+   색 톤 = '오늘의습관' 앱 계열: 흰 바탕·연회색 카드·검정 글자·민트(#00C595) 포인트
+   색 = 사람(가족마다 고유색), 민트 = 지금 할 일/오늘
+   글꼴 = Apple SD Gothic Neo 하나(숫자는 고정폭 숫자), 한글은 띄어쓰기에서만 줄바꿈 */
 :root {
-  --ink: #14213d;
-  --base: #f2f4f3;
+  --ink: #191a1c;
+  --base: #f4f5f7;
   --surface: #ffffff;
-  --line: #dce1df;
-  --muted: #5b6676;
-  --cell: #e6eae8;
-  --hi: #ffc233;
-  --hi-ink: #14213d;
-  --danger: #c2412d;
-  --member: #2a9d8f;
-  --font: -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Pretendard', 'Noto Sans KR', system-ui, sans-serif;
-  --num: 'Barlow Condensed', var(--font);
+  --line: #e6e8ec;
+  --muted: #636a74;
+  --cell: #eef0f3;
+  /* 민트: 채우기·표시용(흰 글자는 올리지 않음). 흰 바탕 위 민트 글자는 --brand-text */
+  --brand: #00c595;
+  --brand-text: #00805f;
+  --hi: var(--brand);
+  --hi-ink: #0a1f17;
+  --danger: #c92e39;
+  --member: #00805f;
+  /* iPhone에 들어 있는 Apple SD Gothic Neo를 한글·숫자·영문 모두에 쓴다. 다른 기기에서는 기본 고딕으로 대신 보인다 */
+  --font: 'Apple SD Gothic Neo', 'AppleSDGothicNeo', -apple-system, BlinkMacSystemFont, 'Noto Sans KR', 'Noto Sans CJK KR', 'Malgun Gothic', system-ui, sans-serif;
+  --num: var(--font);
   --r-lg: 18px;
   --r-md: 14px;
   --r-sm: 10px;
@@ -22,12 +28,14 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --ink: #eef2f7;
-    --base: #0e1525;
-    --surface: #172136;
-    --line: #27334b;
-    --muted: #9aa6b8;
-    --cell: #212c44;
+    --ink: #f1f3f5;
+    --base: #0f1012;
+    --surface: #1b1c20;
+    --line: #2c2e34;
+    --muted: #9da3ac;
+    --cell: #26282d;
+    --brand-text: #2bd9a8;
+    --danger: #ff7272;
   }
 }
 
@@ -43,6 +51,10 @@ body {
   font-family: var(--font);
   font-size: 16px;
   line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+  /* 한글 단어 중간에서 줄을 바꾸지 않는다. 띄어쓰기 없는 긴 이메일·주소만 칸을 넘을 때 끊는다 */
+  word-break: keep-all;
+  overflow-wrap: break-word;
   -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
   overscroll-behavior-y: none;
@@ -561,7 +573,7 @@ textarea {
   font-size: 19px;
   font-weight: 700;
   line-height: 1.25;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .session.done .session-title {
@@ -631,9 +643,6 @@ textarea {
 
 .job-name {
   font-size: 14px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .job-err {
@@ -822,7 +831,7 @@ textarea {
 }
 
 .player-missing .hint {
-  color: #aab3c2;
+  color: #a8adb5;
 }
 
 .resume-ask {
@@ -913,9 +922,6 @@ textarea {
 }
 
 .board-name .nm {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .board-day {
@@ -1277,9 +1283,6 @@ textarea {
 
 .r-title {
   font-weight: 600;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .r-min {
@@ -1438,7 +1441,7 @@ textarea {
   width: 10px;
   height: 10px;
   border-radius: 50%;
-  background: #2e9e6b;
+  background: var(--brand);
 }
 
 .swatches {
@@ -1566,13 +1569,13 @@ textarea {
    v2 화면 구조: 홈 대시보드 · 날짜 스크롤 스케줄 · 유형 배지 · 가족 팀 순위
    ===================================================================== */
 :root {
-  --hero: #14213d;
+  --hero: #202226;
   --hero-ink: #ffffff;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --hero: #22325a;
+    --hero: #2a2d33;
   }
 }
 
@@ -1616,7 +1619,7 @@ textarea {
   line-height: 1.5;
   white-space: nowrap;
   background: color-mix(in srgb, var(--type) 14%, var(--surface));
-  color: color-mix(in srgb, var(--type) 75%, var(--ink));
+  color: color-mix(in srgb, var(--type) 55%, var(--ink));
 }
 
 .type-badge.sm {
@@ -1762,7 +1765,7 @@ textarea {
   line-height: 1.05;
   font-weight: 700;
   letter-spacing: 0.01em;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .hero-sub {
@@ -1933,9 +1936,6 @@ textarea {
 .tm-name {
   font-size: 15px;
   font-weight: 700;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .tm-count {
@@ -2116,7 +2116,7 @@ textarea {
   font-size: 23px;
   font-weight: 700;
   line-height: 1.15;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .class-card.done .cc-title {
@@ -2381,8 +2381,8 @@ textarea {
 }
 
 .lb-hit {
-  background: color-mix(in srgb, #1e9e78 16%, var(--surface));
-  color: #157a5c;
+  background: color-mix(in srgb, var(--brand) 16%, var(--surface));
+  color: var(--brand-text);
 }
 
 .lb-figs {
@@ -2704,9 +2704,6 @@ textarea {
 
 .upload-name {
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
   font-weight: 600;
 }
 

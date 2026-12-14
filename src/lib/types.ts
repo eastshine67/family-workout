@@ -6,10 +6,10 @@ export type WorkoutType = 'cardio' | 'strength' | 'hybrid' | 'recovery';
 export const WORKOUT_TYPES: WorkoutType[] = ['cardio', 'strength', 'hybrid', 'recovery'];
 
 export const TYPE_META: Record<WorkoutType, { label: string; day: string; color: string }> = {
-  cardio: { label: '유산소', day: '유산소 데이', color: '#E2533B' },
-  strength: { label: '근력', day: '근력 데이', color: '#2F6BD6' },
-  hybrid: { label: '하이브리드', day: '하이브리드 데이', color: '#8A4FD1' },
-  recovery: { label: '회복', day: '회복 데이', color: '#1E9E78' }
+  cardio: { label: '유산소', day: '유산소 데이', color: '#F0503F' },
+  strength: { label: '근력', day: '근력 데이', color: '#2F74EB' },
+  hybrid: { label: '하이브리드', day: '하이브리드 데이', color: '#8656E8' },
+  recovery: { label: '회복', day: '회복 데이', color: '#E89A00' }
 };
 
 export interface Session {
@@ -51,13 +51,13 @@ export interface ProfilePatch {
 export const DEFAULT_WEEKLY_GOAL = 3;
 
 export const MEMBER_COLORS = [
-  '#2A9D8F', // 청록
-  '#E4572E', // 코럴
-  '#3D6FB6', // 블루
-  '#8E5CC9', // 바이올렛
-  '#E09F1F', // 머스터드
-  '#3A8A3A', // 그린
-  '#D1477F' // 핑크
+  '#00805F', // 민트 그린
+  '#D3343F', // 레드
+  '#2563D6', // 블루
+  '#7A45E0', // 바이올렛
+  '#A85A00', // 앰버
+  '#0A7AA0', // 시안
+  '#C0367A' // 핑크
 ];
 
 /** uid로 가족 구분 색을 자동 배정(같은 사람은 항상 같은 색) */
