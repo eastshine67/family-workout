@@ -4,6 +4,7 @@ rules_version = '2';
 // 1) Firestore에 families 컬렉션을 만들고, 문서 ID를 가족 초대 코드(대문자·숫자 6~20자)로 정합니다.
 // 2) 이 규칙 전체를 Firebase 콘솔 → Firestore Database → 규칙 탭에 붙여넣고 '게시'를 누릅니다.
 // 3) 가족은 앱의 '가입하기'에서 이메일·비밀번호·초대 코드로 가입합니다.
+// 영상 파일 규칙은 storage.rules(Storage → 규칙 탭)에 따로 있습니다.
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -40,7 +41,6 @@ service cloud.firestore {
         && d.status in ['planned', 'done', 'skipped'];
     }
 
-    // 가족 초대 코드: 관리자가 콘솔에서만 만들고 지움
     function validVideo(d) {
       return d.title is string
         && d.title.size() > 0
@@ -57,6 +57,7 @@ service cloud.firestore {
         && (d.thumb == null || (d.thumb is string && d.thumb.size() <= 150000));
     }
 
+    // 가족 초대 코드: 관리자가 콘솔에서만 만들고 지움
     match /families/{code} {
       allow read, write: if false;
     }
@@ -94,7 +95,6 @@ service cloud.firestore {
       allow delete: if isMember() && resource.data.uid == request.auth.uid;
     }
 
-    // 그 밖의 모든 경로는 차단
     // 가족 서버 영상 목록. 파일은 Storage의 videos/{올린 사람 uid}/{id}.mp4
     match /videos/{id} {
       allow read: if isMember();
@@ -109,6 +109,7 @@ service cloud.firestore {
       allow delete: if isMember() && resource.data.uploadedBy == request.auth.uid;
     }
 
+    // 그 밖의 모든 경로는 차단
     match /{document=**} {
       allow read, write: if false;
     }
