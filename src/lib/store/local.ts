@@ -1,7 +1,7 @@
 import { isDemoBuild } from '../config';
 import { addDays, todayStr, weekStart } from '../date';
-import type { Member, NewSession, Session, WorkoutType } from '../types';
-import { DEFAULT_WEEKLY_GOAL, MEMBER_COLORS } from '../types';
+import type { Member, NewSession, ProfilePatch, Session, WorkoutType } from '../types';
+import { DEFAULT_WEEKLY_GOAL, MEMBER_COLORS, autoColor } from '../types';
 import type { DataStore } from './types';
 
 // 미리보기(데모) 빌드는 저장 공간을 분리해, 화면 구조가 바뀌어도 새 예시 데이터로 시작한다.
@@ -43,8 +43,18 @@ export function getLocalProfile(): Member | null {
   return read<Member | null>(PKEY, null);
 }
 
-export function saveLocalProfile(name: string, color: string, weeklyGoal = DEFAULT_WEEKLY_GOAL): Member {
-  const m: Member = { uid: 'local-me', name, color, weeklyGoal };
+const LOCAL_UID = 'local-me';
+
+/** 로컬 프로필 저장. 예전 프로필(직접 고른 색)은 색을 그대로 유지 */
+export function saveLocalProfile(patch: ProfilePatch): Member {
+  const prev = getLocalProfile();
+  const m: Member = {
+    uid: LOCAL_UID,
+    name: patch.name ?? prev?.name ?? '나',
+    color: prev?.color ?? autoColor(LOCAL_UID),
+    photo: patch.photo !== undefined ? patch.photo : prev?.photo ?? null,
+    weeklyGoal: patch.weeklyGoal ?? prev?.weeklyGoal ?? DEFAULT_WEEKLY_GOAL
+  };
   write(PKEY, m);
   emit();
   return m;
@@ -140,10 +150,10 @@ export function createLocalStore(me: Member): DataStore {
     async remove(id) {
       setSessions(memSessions.filter((s) => s.id !== id));
     },
-    async saveProfile(name, color, weeklyGoal) {
-      const m = saveLocalProfile(name, color, weeklyGoal ?? me.weeklyGoal ?? DEFAULT_WEEKLY_GOAL);
+    async saveProfile(patch) {
+      const m = saveLocalProfile(patch);
       me.name = m.name;
-      me.color = m.color;
+      me.photo = m.photo;
       me.weeklyGoal = m.weeklyGoal;
     }
   };

@@ -1,16 +1,19 @@
 import { useEffect, useState } from 'react';
 import { IconClose } from '../components/Icons';
-import { fmtBytes, isStandalone, useToast } from '../components/ui';
+import { PhotoPicker, fmtBytes, isStandalone, useToast } from '../components/ui';
 import { clearFirebaseConfig, envConfig, saveFirebaseConfigText } from '../lib/config';
 import { useStore } from '../lib/store/context';
-import { DEFAULT_WEEKLY_GOAL, MEMBER_COLORS } from '../lib/types';
+import { DEFAULT_WEEKLY_GOAL } from '../lib/types';
+import { APP_NAME } from './Auth';
 import { requestPersist, storageInfo, type StorageInfo } from '../lib/videos/storage';
 
 export function Settings({ onClose }: { onClose: () => void }) {
   const store = useStore();
   const toast = useToast();
   const [name, setName] = useState(store.me.name);
-  const [color, setColor] = useState(store.me.color);
+  const [photo, setPhoto] = useState<string | null>(store.me.photo ?? null);
+  const [code, setCode] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
   const [goal, setGoal] = useState(store.me.weeklyGoal ?? DEFAULT_WEEKLY_GOAL);
   const [info, setInfo] = useState<StorageInfo | null>(null);
   const [cfgText, setCfgText] = useState('');
@@ -18,7 +21,8 @@ export function Settings({ onClose }: { onClose: () => void }) {
 
   useEffect(() => {
     storageInfo().then(setInfo);
-  }, []);
+    store.getInviteCode?.().then(setCode);
+  }, [store]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
@@ -27,8 +31,15 @@ export function Settings({ onClose }: { onClose: () => void }) {
   }, [onClose]);
 
   async function saveProfile() {
-    await store.saveProfile(name.trim() || store.me.name, color, goal);
-    toast('프로필을 저장했어요');
+    setSaving(true);
+    try {
+      await store.saveProfile({ name: name.trim() || store.me.name, photo, weeklyGoal: goal });
+      toast('프로필을 저장했어요');
+    } catch {
+      toast('저장하지 못했어요. 인터넷 연결을 확인해 주세요');
+    } finally {
+      setSaving(false);
+    }
   }
 
   function connect() {
@@ -50,23 +61,11 @@ export function Settings({ onClose }: { onClose: () => void }) {
       <div className="page-body">
         <section className="set-group">
           <h2>내 프로필</h2>
+          <PhotoPicker value={photo} onChange={setPhoto} name={name} color={store.me.color} />
           <label className="field">
             <span>가족에게 보일 이름</span>
-            <input value={name} onChange={(e) => setName(e.target.value)} maxLength={12} />
+            <input value={name} onChange={(e) => setName(e.target.value)} maxLength={12} placeholder="예: 동엽, 지민" />
           </label>
-          <div className="swatches" role="radiogroup" aria-label="내 색">
-            {MEMBER_COLORS.map((c) => (
-              <button
-                key={c}
-                role="radio"
-                aria-checked={c === color}
-                aria-label={`색 ${c}`}
-                className={`swatch ${c === color ? 'on' : ''}`}
-                style={{ background: c }}
-                onClick={() => setColor(c)}
-              />
-            ))}
-          </div>
           <div className="field">
             <span>주간 목표(가족에게도 보여요)</span>
             <div className="stepper" role="group" aria-label="주간 목표 횟수">
@@ -79,8 +78,8 @@ export function Settings({ onClose }: { onClose: () => void }) {
               </button>
             </div>
           </div>
-          <button className="btn block" onClick={saveProfile}>
-            프로필 저장
+          <button className="btn block" disabled={saving} onClick={saveProfile}>
+            {saving ? '저장하는 중…' : '프로필 저장'}
           </button>
         </section>
 
@@ -89,8 +88,15 @@ export function Settings({ onClose }: { onClose: () => void }) {
           {store.mode === 'cloud' ? (
             <>
               <p className="set-line">
-                <span className="ok-dot" /> 연결됨 · {store.email}
+                <span className="ok-dot" /> 연결됨, {store.email}
               </p>
+              {code && (
+                <div className="invite">
+                  <span className="invite-label">가족 초대 코드</span>
+                  <span className="invite-code num">{code}</span>
+                  <span className="hint">새 가족은 앱의 ‘가입하기’에서 이 코드를 입력하면 돼요.</span>
+                </div>
+              )}
               <p className="hint">기록은 가족과 실시간으로 공유되고, 인터넷이 끊겨도 저장했다가 연결되면 자동으로 올라가요.</p>
               <button className="btn block" onClick={() => store.signOut?.()}>
                 로그아웃
@@ -173,7 +179,7 @@ export function Settings({ onClose }: { onClose: () => void }) {
 
         <section className="set-group">
           <h2>앱 정보</h2>
-          <p className="set-line">우리 가족 운동 v1.0.0</p>
+          <p className="set-line">{APP_NAME} v1.2.0</p>
           <p className="hint">영상은 각자의 iPhone 안에만 저장되고, 서버에는 운동 계획과 기록만 저장돼요.</p>
         </section>
       </div>

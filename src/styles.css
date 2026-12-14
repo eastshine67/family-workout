@@ -1,4 +1,4 @@
-/* 우리 가족 운동 — 가족 점수판 콘셉트
+/* 우리 가족 운동앱 — 가족 점수판 콘셉트
    색 = 사람(가족마다 고유색), 노랑 = 지금 할 일/오늘, 숫자 = 콘덴스드 서체 */
 :root {
   --ink: #14213d;
@@ -2521,4 +2521,77 @@ textarea {
   align-items: center;
   gap: 8px;
   min-width: 0;
+}
+
+/* =====================================================================
+   v3: 가입·로그인 탭, 프로필 사진
+   ===================================================================== */
+.auth-tabs {
+  margin-top: 8px;
+}
+
+.avatar-img {
+  object-fit: cover;
+  border: 2px solid transparent;
+  background: var(--cell);
+}
+
+.photo-picker {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.photo-preview {
+  position: relative;
+  flex: none;
+  border-radius: 50%;
+}
+
+.photo-badge {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--ink);
+  color: var(--surface);
+  font-weight: 800;
+  font-size: 18px;
+  border: 2px solid var(--base);
+}
+
+.photo-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.photo-actions .btn {
+  min-height: 44px;
+}
+
+.invite {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px 14px;
+  border-radius: var(--r-md);
+  background: color-mix(in srgb, var(--hi) 20%, var(--surface));
+}
+
+.invite-label {
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.invite-code {
+  font-size: 30px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  user-select: all;
 }

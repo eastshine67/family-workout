@@ -203,7 +203,7 @@ export function Home({ onPlay, goTab }: { onPlay: (videoId: string, sessionId?: 
         <ul>
           {team.slice(0, 4).map(({ m, count }) => (
             <li key={m.uid}>
-              <Avatar name={m.name} color={m.color} size={28} />
+              <Avatar name={m.name} color={m.color} photo={m.photo} size={28} />
               <span className="tm-name">{m.name}</span>
               <GoalBar done={count} goal={m.weeklyGoal ?? DEFAULT_WEEKLY_GOAL} color={m.color} />
               <span className="tm-count num">{count}</span>

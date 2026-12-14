@@ -12,8 +12,8 @@ export default defineConfig({
       injectRegister: null,
       includeAssets: ['icons/apple-touch-icon.png', 'icons/favicon-32.png'],
       manifest: {
-        name: '우리 가족 운동',
-        short_name: '가족운동',
+        name: '우리 가족 운동앱',
+        short_name: '가족운동앱',
         description: '가족이 함께 쓰는 운동 스케줄·기록 앱',
         lang: 'ko',
         start_url: './',

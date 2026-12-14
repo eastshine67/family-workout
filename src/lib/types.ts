@@ -34,8 +34,17 @@ export type NewSession = Omit<Session, 'id' | 'uid' | 'createdAt'>;
 export interface Member {
   uid: string;
   name: string;
+  /** 가족 구분 색(자동 배정) */
   color: string;
+  /** 프로필 사진(정사각 JPEG data URL, 선택) */
+  photo?: string | null;
   /** 주간 목표 횟수 */
+  weeklyGoal?: number;
+}
+
+export interface ProfilePatch {
+  name?: string;
+  photo?: string | null;
   weeklyGoal?: number;
 }
 
@@ -50,3 +59,10 @@ export const MEMBER_COLORS = [
   '#3A8A3A', // 그린
   '#D1477F' // 핑크
 ];
+
+/** uid로 가족 구분 색을 자동 배정(같은 사람은 항상 같은 색) */
+export function autoColor(uid: string): string {
+  let h = 0;
+  for (let i = 0; i < uid.length; i++) h = (h * 31 + uid.charCodeAt(i)) >>> 0;
+  return MEMBER_COLORS[h % MEMBER_COLORS.length];
+}

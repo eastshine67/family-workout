@@ -1,94 +1,216 @@
 import { useState } from 'react';
-import { MEMBER_COLORS } from '../lib/types';
-import { login, resetPassword, type Cloud } from '../lib/store/cloud';
+import { PhotoPicker } from '../components/ui';
+import { InviteCodeError, joinFamily, login, resetPassword, signUp, type Cloud } from '../lib/store/cloud';
+import { MEMBER_COLORS, autoColor } from '../lib/types';
 
-function authMessage(code: string): string {
+export const APP_NAME = '우리 가족 운동앱';
+const NAME_PLACEHOLDER = '예: 동엽, 지민';
+
+function authMessage(e: unknown): string {
+  if (e instanceof InviteCodeError) return '초대 코드가 맞지 않아요. 가족 관리자에게 받은 코드를 다시 확인해 주세요.';
+  const code = (e as { code?: string })?.code ?? '';
   switch (code) {
     case 'auth/invalid-credential':
     case 'auth/wrong-password':
     case 'auth/user-not-found':
-    case 'auth/invalid-email':
       return '이메일 또는 비밀번호가 맞지 않아요.';
+    case 'auth/invalid-email':
+      return '이메일 주소 형식을 확인해 주세요.';
+    case 'auth/email-already-in-use':
+      return '이미 가입된 이메일이에요. 로그인 탭에서 로그인해 주세요.';
+    case 'auth/weak-password':
+      return '비밀번호는 6자 이상이어야 해요.';
     case 'auth/too-many-requests':
       return '시도가 너무 많았어요. 잠시 뒤 다시 해 보세요.';
     case 'auth/network-request-failed':
+    case 'unavailable':
+    case 'timeout':
       return '인터넷 연결을 확인해 주세요.';
+    case 'auth/operation-not-allowed':
+      return 'Firebase에서 이메일/비밀번호 로그인이 꺼져 있어요. 관리자에게 알려 주세요.';
     default:
-      return '로그인하지 못했어요. 다시 시도해 주세요.';
+      return '처리하지 못했어요. 다시 시도해 주세요.';
   }
 }
 
-export function Login({ cloud }: { cloud: Cloud }) {
+function Mark() {
+  return (
+    <div className="gate-mark" aria-hidden="true">
+      <span style={{ background: MEMBER_COLORS[0] }} />
+      <span style={{ background: MEMBER_COLORS[1] }} />
+      <span style={{ background: MEMBER_COLORS[2] }} />
+      <span style={{ background: MEMBER_COLORS[3] }} />
+    </div>
+  );
+}
+
+/* ---------- 로그인 / 가입하기 ---------- */
+export function AuthScreen({ cloud, onBusy }: { cloud: Cloud; onBusy: (b: boolean) => void }) {
+  const [tab, setTab] = useState<'login' | 'signup'>('login');
+  return (
+    <div className="gate">
+      <Mark />
+      <h1>{APP_NAME}</h1>
+      <p className="gate-sub">{tab === 'login' ? '가입한 이메일과 비밀번호로 로그인하세요.' : '가족 초대 코드가 있어야 가입할 수 있어요.'}</p>
+      <div className="seg auth-tabs" role="tablist" aria-label="로그인 또는 가입">
+        <button role="tab" aria-selected={tab === 'login'} className={tab === 'login' ? 'on' : ''} onClick={() => setTab('login')}>
+          로그인
+        </button>
+        <button role="tab" aria-selected={tab === 'signup'} className={tab === 'signup' ? 'on' : ''} onClick={() => setTab('signup')}>
+          가입하기
+        </button>
+      </div>
+      {tab === 'login' ? <LoginForm cloud={cloud} /> : <SignUpForm cloud={cloud} onBusy={onBusy} />}
+    </div>
+  );
+}
+
+function LoginForm({ cloud }: { cloud: Cloud }) {
   const [email, setEmail] = useState('');
   const [pw, setPw] = useState('');
   const [err, setErr] = useState('');
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
 
-  async function submit(e: React.FormEvent) {
-    e.preventDefault();
-    setBusy(true);
-    setErr('');
-    try {
-      await login(cloud, email, pw);
-    } catch (x) {
-      setErr(authMessage((x as { code?: string }).code ?? ''));
-    } finally {
-      setBusy(false);
-    }
-  }
-
   return (
-    <div className="gate">
-      <div className="gate-mark" aria-hidden="true">
-        <span style={{ background: MEMBER_COLORS[0] }} />
-        <span style={{ background: MEMBER_COLORS[1] }} />
-        <span style={{ background: MEMBER_COLORS[2] }} />
-        <span style={{ background: MEMBER_COLORS[3] }} />
-      </div>
-      <h1>우리 가족 운동</h1>
-      <p className="gate-sub">가족 계정으로 로그인하세요.</p>
-      <form onSubmit={submit} className="gate-form">
-        <label className="field">
-          <span>이메일</span>
-          <input type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} required />
-        </label>
-        <label className="field">
-          <span>비밀번호</span>
-          <input type="password" autoComplete="current-password" value={pw} onChange={(e) => setPw(e.target.value)} required />
-        </label>
-        {err && <p className="err">{err}</p>}
-        {msg && <p className="hint">{msg}</p>}
-        <button className="btn primary block" disabled={busy}>
-          {busy ? '로그인 중…' : '로그인'}
-        </button>
-        <button
-          type="button"
-          className="link"
-          onClick={async () => {
-            if (!email) return setErr('이메일을 먼저 입력하세요.');
-            try {
-              await resetPassword(cloud, email);
-              setMsg('비밀번호 재설정 메일을 보냈어요.');
-            } catch (x) {
-              setErr(authMessage((x as { code?: string }).code ?? ''));
-            }
-          }}
-        >
-          비밀번호를 잊었어요
-        </button>
-      </form>
-      <p className="gate-foot">계정은 가족 관리자가 만들어 줍니다.</p>
-    </div>
+    <form
+      className="gate-form"
+      onSubmit={async (e) => {
+        e.preventDefault();
+        setBusy(true);
+        setErr('');
+        try {
+          await login(cloud, email, pw);
+        } catch (x) {
+          setErr(authMessage(x));
+        } finally {
+          setBusy(false);
+        }
+      }}
+    >
+      <label className="field">
+        <span>이메일(ID)</span>
+        <input type="email" autoComplete="username" inputMode="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
+      </label>
+      <label className="field">
+        <span>비밀번호</span>
+        <input type="password" autoComplete="current-password" value={pw} onChange={(e) => setPw(e.target.value)} required />
+      </label>
+      {err && <p className="err">{err}</p>}
+      {msg && <p className="hint">{msg}</p>}
+      <button className="btn primary block" disabled={busy}>
+        {busy ? '로그인 중…' : '로그인'}
+      </button>
+      <button
+        type="button"
+        className="link"
+        onClick={async () => {
+          if (!email) return setErr('이메일을 먼저 입력하세요.');
+          try {
+            await resetPassword(cloud, email);
+            setErr('');
+            setMsg('비밀번호 재설정 메일을 보냈어요. 메일함을 확인해 주세요.');
+          } catch (x) {
+            setErr(authMessage(x));
+          }
+        }}
+      >
+        비밀번호를 잊었어요
+      </button>
+    </form>
   );
 }
 
-export function ProfileSetup({ onSave, sub }: { onSave: (name: string, color: string) => Promise<void> | void; sub: string }) {
+function SignUpForm({ cloud, onBusy }: { cloud: Cloud; onBusy: (b: boolean) => void }) {
+  const [code, setCode] = useState('');
+  const [email, setEmail] = useState('');
+  const [pw, setPw] = useState('');
+  const [pw2, setPw2] = useState('');
   const [name, setName] = useState('');
-  const [color, setColor] = useState(MEMBER_COLORS[0]);
+  const [photo, setPhoto] = useState<string | null>(null);
   const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+  const mismatch = pw2.length > 0 && pw !== pw2;
+
+  return (
+    <form
+      className="gate-form"
+      onSubmit={async (e) => {
+        e.preventDefault();
+        if (pw.length < 6) return setErr('비밀번호는 6자 이상이어야 해요.');
+        if (pw !== pw2) return setErr('비밀번호 확인이 일치하지 않아요.');
+        if (!name.trim()) return setErr('가족에게 보일 이름을 입력해 주세요.');
+        setBusy(true);
+        onBusy(true);
+        setErr('');
+        try {
+          await signUp(cloud, { email, password: pw, code, name: name.trim(), photo });
+        } catch (x) {
+          setErr(authMessage(x));
+        } finally {
+          setBusy(false);
+          onBusy(false);
+        }
+      }}
+    >
+      <label className="field">
+        <span>가족 초대 코드</span>
+        <input
+          value={code}
+          onChange={(e) => setCode(e.target.value.toUpperCase())}
+          placeholder="가족 관리자에게 받은 코드"
+          autoCapitalize="characters"
+          autoCorrect="off"
+          spellCheck={false}
+          required
+        />
+      </label>
+      <label className="field">
+        <span>이메일(ID)</span>
+        <input type="email" autoComplete="username" inputMode="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
+      </label>
+      <label className="field">
+        <span>비밀번호(6자 이상)</span>
+        <input type="password" autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} minLength={6} required />
+      </label>
+      <label className="field">
+        <span>비밀번호 확인</span>
+        <input type="password" autoComplete="new-password" value={pw2} onChange={(e) => setPw2(e.target.value)} required />
+      </label>
+      {mismatch && <p className="err">비밀번호가 서로 달라요.</p>}
+      <label className="field">
+        <span>가족에게 보일 이름</span>
+        <input value={name} onChange={(e) => setName(e.target.value)} placeholder={NAME_PLACEHOLDER} maxLength={12} required />
+      </label>
+      <div className="field">
+        <span>프로필 사진(선택)</span>
+        <PhotoPicker value={photo} onChange={setPhoto} name={name} color={MEMBER_COLORS[0]} />
+      </div>
+      {err && <p className="err">{err}</p>}
+      <button className="btn primary block" disabled={busy || mismatch}>
+        {busy ? '가입하는 중…' : '가입하기'}
+      </button>
+    </form>
+  );
+}
+
+/* ---------- 프로필 만들기(이 기기 모드, 또는 가입은 됐지만 프로필이 없을 때) ---------- */
+export function ProfileSetup({
+  onSave,
+  sub,
+  uid
+}: {
+  onSave: (name: string, photo: string | null) => Promise<void> | void;
+  sub: string;
+  uid: string;
+}) {
+  const [name, setName] = useState('');
+  const [photo, setPhoto] = useState<string | null>(null);
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
   return (
     <div className="gate">
+      <Mark />
       <h1>반가워요</h1>
       <p className="gate-sub">{sub}</p>
       <form
@@ -96,51 +218,90 @@ export function ProfileSetup({ onSave, sub }: { onSave: (name: string, color: st
         onSubmit={async (e) => {
           e.preventDefault();
           if (!name.trim()) return;
+          setBusy(true);
           try {
-            await onSave(name.trim(), color);
+            await onSave(name.trim(), photo);
           } catch {
-            setErr('저장하지 못했어요. 가족 목록에 등록된 계정인지 확인해 주세요.');
+            setErr('저장하지 못했어요. 인터넷 연결을 확인해 주세요.');
+          } finally {
+            setBusy(false);
           }
         }}
       >
         <label className="field">
           <span>가족에게 보일 이름</span>
-          <input value={name} onChange={(e) => setName(e.target.value)} placeholder="예: 동엽, 엄마" maxLength={12} autoFocus />
+          <input value={name} onChange={(e) => setName(e.target.value)} placeholder={NAME_PLACEHOLDER} maxLength={12} autoFocus />
         </label>
-        <p className="field-label">내 색</p>
-        <div className="swatches" role="radiogroup" aria-label="내 색">
-          {MEMBER_COLORS.map((c) => (
-            <button
-              type="button"
-              key={c}
-              role="radio"
-              aria-checked={c === color}
-              aria-label={`색 ${c}`}
-              className={`swatch ${c === color ? 'on' : ''}`}
-              style={{ background: c }}
-              onClick={() => setColor(c)}
-            />
-          ))}
+        <div className="field">
+          <span>프로필 사진(선택)</span>
+          <PhotoPicker value={photo} onChange={setPhoto} name={name} color={autoColor(uid)} />
         </div>
         {err && <p className="err">{err}</p>}
-        <button className="btn primary block" disabled={!name.trim()}>
-          시작하기
+        <button className="btn primary block" disabled={!name.trim() || busy}>
+          {busy ? '저장하는 중…' : '시작하기'}
         </button>
       </form>
     </div>
   );
 }
 
-export function Denied({ email, onSignOut }: { email: string | null; onSignOut: () => void }) {
+/* ---------- 가족 등록이 안 된 계정: 초대 코드 입력 ---------- */
+export function JoinFamily({
+  cloud,
+  uid,
+  email,
+  onJoined,
+  onSignOut
+}: {
+  cloud: Cloud;
+  uid: string;
+  email: string | null;
+  onJoined: () => void;
+  onSignOut: () => void;
+}) {
+  const [code, setCode] = useState('');
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
   return (
     <div className="gate">
-      <h1>가족 목록에 없는 계정이에요</h1>
-      <p className="gate-sub">
-        {email} 계정은 아직 접근이 허용되지 않았어요. 가족 관리자에게 이 이메일을 가족 목록(Firestore 보안 규칙)에 추가해 달라고 하세요.
-      </p>
-      <button className="btn block" onClick={onSignOut}>
-        다른 계정으로 로그인
-      </button>
+      <Mark />
+      <h1>가족 초대 코드를 입력해 주세요</h1>
+      <p className="gate-sub">{email} 계정은 아직 가족으로 등록되지 않았어요. 가족 관리자에게 받은 코드를 입력하면 바로 함께 쓸 수 있어요.</p>
+      <form
+        className="gate-form"
+        onSubmit={async (e) => {
+          e.preventDefault();
+          setBusy(true);
+          setErr('');
+          try {
+            await joinFamily(cloud, uid, code);
+            onJoined();
+          } catch (x) {
+            setErr(authMessage(x));
+          } finally {
+            setBusy(false);
+          }
+        }}
+      >
+        <label className="field">
+          <span>가족 초대 코드</span>
+          <input
+            value={code}
+            onChange={(e) => setCode(e.target.value.toUpperCase())}
+            autoCapitalize="characters"
+            autoCorrect="off"
+            spellCheck={false}
+            required
+          />
+        </label>
+        {err && <p className="err">{err}</p>}
+        <button className="btn primary block" disabled={busy}>
+          {busy ? '확인하는 중…' : '가족으로 등록'}
+        </button>
+        <button type="button" className="link" onClick={onSignOut}>
+          다른 계정으로 로그인
+        </button>
+      </form>
     </div>
   );
 }
@@ -148,12 +309,7 @@ export function Denied({ email, onSignOut }: { email: string | null; onSignOut: 
 export function Splash() {
   return (
     <div className="gate splash" aria-busy="true">
-      <div className="gate-mark" aria-hidden="true">
-        <span style={{ background: MEMBER_COLORS[0] }} />
-        <span style={{ background: MEMBER_COLORS[1] }} />
-        <span style={{ background: MEMBER_COLORS[2] }} />
-        <span style={{ background: MEMBER_COLORS[3] }} />
-      </div>
+      <Mark />
     </div>
   );
 }

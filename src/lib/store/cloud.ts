@@ -1,5 +1,7 @@
 import { initializeApp, type FirebaseApp } from 'firebase/app';
 import {
+  createUserWithEmailAndPassword,
+  deleteUser,
   getAuth,
   onAuthStateChanged,
   signInWithEmailAndPassword,
@@ -13,6 +15,7 @@ import {
   collection,
   deleteDoc,
   doc,
+  getDoc,
   initializeFirestore,
   onSnapshot,
   persistentLocalCache,
@@ -24,7 +27,7 @@ import {
   type Firestore
 } from 'firebase/firestore';
 import type { FirebaseWebConfig } from '../config';
-import type { Member, NewSession, Session } from '../types';
+import { DEFAULT_WEEKLY_GOAL, autoColor, type Member, type NewSession, type ProfilePatch, type Session } from '../types';
 import type { DataStore } from './types';
 
 interface Cloud {
@@ -64,6 +67,70 @@ export async function resetPassword(cloud: Cloud, email: string) {
   await sendPasswordResetEmail(cloud.auth, email.trim());
 }
 
+/** 초대 코드 표준화: 공백 제거, 대문자 */
+export function normalizeCode(code: string): string {
+  return code.replace(/\s+/g, '').toUpperCase();
+}
+
+export class InviteCodeError extends Error {}
+
+function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const t = setTimeout(() => reject(Object.assign(new Error('timeout'), { code: 'timeout' })), ms);
+    p.then(
+      (v) => {
+        clearTimeout(t);
+        resolve(v);
+      },
+      (e) => {
+        clearTimeout(t);
+        reject(e);
+      }
+    );
+  });
+}
+
+/**
+ * 가족 등록: members/{uid} 문서를 만든다.
+ * 초대 코드가 맞는지는 Firestore 보안 규칙이 families/{코드} 문서가 있는지로 판단한다.
+ */
+export async function joinFamily(cloud: Cloud, uid: string, code: string) {
+  const c = normalizeCode(code);
+  if (!/^[A-Z0-9]{6,20}$/.test(c)) throw new InviteCodeError('format');
+  try {
+    await withTimeout(setDoc(doc(cloud.db, 'members', uid), { code: c, joinedAt: Date.now() }), 15000);
+  } catch (e) {
+    if ((e as { code?: string }).code === 'permission-denied') throw new InviteCodeError('denied');
+    throw e;
+  }
+}
+
+export interface SignUpInput {
+  email: string;
+  password: string;
+  code: string;
+  name: string;
+  photo: string | null;
+}
+
+/** 가입 = 계정 생성 → 가족 등록(초대 코드) → 프로필 저장. 코드가 틀리면 방금 만든 계정을 지운다. */
+export async function signUp(cloud: Cloud, input: SignUpInput) {
+  const code = normalizeCode(input.code);
+  if (!/^[A-Z0-9]{6,20}$/.test(code)) throw new InviteCodeError('format');
+  const cred = await createUserWithEmailAndPassword(cloud.auth, input.email.trim(), input.password);
+  try {
+    await joinFamily(cloud, cred.user.uid, code);
+  } catch (e) {
+    await deleteUser(cred.user).catch(() => {});
+    throw e;
+  }
+  await saveCloudProfile(cloud, cred.user.uid, {
+    name: input.name,
+    photo: input.photo,
+    weeklyGoal: DEFAULT_WEEKLY_GOAL
+  });
+}
+
 export type ProfileState = { kind: 'loading' } | { kind: 'missing' } | { kind: 'denied' } | { kind: 'ok'; member: Member };
 
 export function watchProfile(cloud: Cloud, uid: string, cb: (p: ProfileState) => void) {
@@ -72,7 +139,10 @@ export function watchProfile(cloud: Cloud, uid: string, cb: (p: ProfileState) =>
     (snap) => {
       if (!snap.exists()) return cb({ kind: 'missing' });
       const d = snap.data() as Partial<Member>;
-      cb({ kind: 'ok', member: { uid, name: d.name ?? '이름 없음', color: d.color ?? '#2A9D8F', weeklyGoal: d.weeklyGoal } });
+      cb({
+        kind: 'ok',
+        member: { uid, name: d.name ?? '이름 없음', color: d.color ?? autoColor(uid), photo: d.photo ?? null, weeklyGoal: d.weeklyGoal }
+      });
     },
     (err) => {
       if ((err as { code?: string }).code === 'permission-denied') cb({ kind: 'denied' });
@@ -81,10 +151,12 @@ export function watchProfile(cloud: Cloud, uid: string, cb: (p: ProfileState) =>
   );
 }
 
-export async function saveCloudProfile(cloud: Cloud, uid: string, name: string, color: string, weeklyGoal?: number) {
-  const data: Record<string, unknown> = { name, color, updatedAt: Date.now() };
-  if (typeof weeklyGoal === 'number') data.weeklyGoal = weeklyGoal;
-  await setDoc(doc(cloud.db, 'users', uid), data, { merge: true });
+export async function saveCloudProfile(cloud: Cloud, uid: string, patch: ProfilePatch) {
+  const data: Record<string, unknown> = { color: autoColor(uid), updatedAt: Date.now() };
+  if (patch.name !== undefined) data.name = patch.name;
+  if (patch.photo !== undefined) data.photo = patch.photo;
+  if (typeof patch.weeklyGoal === 'number') data.weeklyGoal = patch.weeklyGoal;
+  await withTimeout(setDoc(doc(cloud.db, 'users', uid), data, { merge: true }), 15000);
 }
 
 function toSession(id: string, d: Record<string, unknown>): Session {
@@ -131,7 +203,7 @@ export function createCloudStore(cloud: Cloud, user: User, me: Member): DataStor
         cb(
           snap.docs.map((d) => {
             const x = d.data() as Partial<Member>;
-            return { uid: d.id, name: x.name ?? '가족', color: x.color ?? '#2A9D8F', weeklyGoal: x.weeklyGoal };
+            return { uid: d.id, name: x.name ?? '가족', color: x.color ?? autoColor(d.id), photo: x.photo ?? null, weeklyGoal: x.weeklyGoal };
           })
         )
       , (e) => console.warn('members', e));
@@ -146,11 +218,19 @@ export function createCloudStore(cloud: Cloud, user: User, me: Member): DataStor
     async remove(id) {
       void deleteDoc(doc(cloud.db, 'sessions', id)).catch((e) => console.warn(e));
     },
-    async saveProfile(name, color, weeklyGoal) {
-      await saveCloudProfile(cloud, user.uid, name, color, weeklyGoal);
-      me.name = name;
-      me.color = color;
-      if (typeof weeklyGoal === 'number') me.weeklyGoal = weeklyGoal;
+    async saveProfile(patch) {
+      await saveCloudProfile(cloud, user.uid, patch);
+      if (patch.name !== undefined) me.name = patch.name;
+      if (patch.photo !== undefined) me.photo = patch.photo;
+      if (typeof patch.weeklyGoal === 'number') me.weeklyGoal = patch.weeklyGoal;
+    },
+    async getInviteCode() {
+      try {
+        const snap = await getDoc(doc(cloud.db, 'members', user.uid));
+        return (snap.data()?.code as string | undefined) ?? null;
+      } catch {
+        return null;
+      }
     },
     async signOut() {
       await fbSignOut(cloud.auth);

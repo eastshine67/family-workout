@@ -95,7 +95,7 @@ export function Family({ onOpenSettings }: { onOpenSettings: () => void }) {
         {rows.map((r, i) => (
           <li key={r.m.uid} className={r.m.uid === store.me.uid ? 'me' : ''}>
             <span className="lb-rank num">{i + 1}</span>
-            <Avatar name={r.m.name} color={r.m.color} size={36} />
+            <Avatar name={r.m.name} color={r.m.color} photo={r.m.photo} size={36} />
             <span className="lb-main">
               <span className="lb-name">
                 {r.m.name}
@@ -157,7 +157,7 @@ export function Family({ onOpenSettings }: { onOpenSettings: () => void }) {
             {todayList.map(({ m, items }) => (
               <li key={m.uid}>
                 <span className="feed-who">
-                  <Avatar name={m.name} color={m.color} size={24} />
+                  <Avatar name={m.name} color={m.color} photo={m.photo} size={24} />
                   {m.name}
                 </span>
                 <span className="feed-what">

@@ -1,4 +1,4 @@
-import type { Member, NewSession, Session } from '../types';
+import type { Member, NewSession, ProfilePatch, Session } from '../types';
 
 export type Unsubscribe = () => void;
 
@@ -13,6 +13,8 @@ export interface DataStore {
   add(s: NewSession): Promise<void>;
   update(id: string, patch: Partial<NewSession>): Promise<void>;
   remove(id: string): Promise<void>;
-  saveProfile(name: string, color: string, weeklyGoal?: number): Promise<void>;
+  saveProfile(patch: ProfilePatch): Promise<void>;
+  /** 가족 초대 코드(가족 공유 모드에서만) */
+  getInviteCode?(): Promise<string | null>;
   signOut?(): Promise<void>;
 }

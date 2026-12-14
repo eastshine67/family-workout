@@ -108,11 +108,73 @@ export function GoalBar({ done, goal, color }: { done: number; goal: number; col
   );
 }
 
-export function Avatar({ name, color, size = 32 }: { name: string; color: string; size?: number }) {
+export function Avatar({ name, color, photo, size = 32 }: { name: string; color: string; photo?: string | null; size?: number }) {
+  if (photo) {
+    return <img className="avatar avatar-img" src={photo} alt="" width={size} height={size} style={{ width: size, height: size, borderColor: color }} />;
+  }
   return (
     <span className="avatar" style={{ background: color, width: size, height: size, fontSize: size * 0.45 }} aria-hidden="true">
       {name.slice(0, 1)}
     </span>
+  );
+}
+
+/* ---------- 프로필 사진 고르기 ---------- */
+export function PhotoPicker({
+  value,
+  onChange,
+  name,
+  color
+}: {
+  value: string | null;
+  onChange: (v: string | null) => void;
+  name: string;
+  color: string;
+}) {
+  const ref = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  return (
+    <div className="photo-picker">
+      <button type="button" className="photo-preview" onClick={() => ref.current?.click()} aria-label={value ? '프로필 사진 바꾸기' : '프로필 사진 고르기'}>
+        <Avatar name={name || '?'} color={color} photo={value} size={88} />
+        <span className="photo-badge" aria-hidden="true">
+          +
+        </span>
+      </button>
+      <div className="photo-actions">
+        <button type="button" className="btn" disabled={busy} onClick={() => ref.current?.click()}>
+          {busy ? '사진 처리 중…' : value ? '사진 바꾸기' : '사진 고르기'}
+        </button>
+        {value && (
+          <button type="button" className="link" onClick={() => onChange(null)}>
+            사진 지우기
+          </button>
+        )}
+        {err && <p className="err">{err}</p>}
+      </div>
+      <input
+        ref={ref}
+        type="file"
+        accept="image/*"
+        hidden
+        onChange={async (e) => {
+          const f = e.target.files?.[0];
+          e.target.value = '';
+          if (!f) return;
+          setBusy(true);
+          setErr('');
+          try {
+            const { fileToAvatar } = await import('../lib/photo');
+            onChange(await fileToAvatar(f));
+          } catch {
+            setErr('이 사진은 읽을 수 없어요. 다른 사진을 골라 주세요.');
+          } finally {
+            setBusy(false);
+          }
+        }}
+      />
+    </div>
   );
 }
 
