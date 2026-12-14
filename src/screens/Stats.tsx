@@ -3,14 +3,15 @@ import { IconChevron } from '../components/Icons';
 import { TypeBadge } from '../components/ui';
 import { addDays, longKo, parseDateStr, shortKo, toDateStr, todayStr, weekStart } from '../lib/date';
 import { bestStreak, currentStreak, recentWeeks, weekSummary } from '../lib/stats';
-import { useMySessions, useStore } from '../lib/store/context';
-import { DEFAULT_WEEKLY_GOAL, TYPE_META, WORKOUT_TYPES, type Session, type WorkoutType } from '../lib/types';
+import { useMySessions, useStore, useMyColor } from '../lib/store/context';
+import { DEFAULT_WEEKLY_GOAL, TYPE_META, WORKOUT_TYPES, textFill, type Session, type WorkoutType } from '../lib/types';
 
 export function Stats() {
   const store = useStore();
+  const myColor = useMyColor();
   const mine = useMySessions();
   const today = todayStr();
-  const color = store.me.color;
+  const color = myColor;
   const goal = store.me.weeklyGoal ?? DEFAULT_WEEKLY_GOAL;
 
   const streak = currentStreak(mine, today);
@@ -192,7 +193,7 @@ function MonthCalendar({ sessions, today, color }: { sessions: Session[]; today:
             <span
               key={d}
               className={`mc ${inMonth(d) ? '' : 'out'} ${has ? 'done' : ''} ${d === today ? 'is-today' : ''}`}
-              style={has ? { background: ty ? TYPE_META[ty].color : color } : undefined}
+              style={has ? textFill(ty ? TYPE_META[ty].color : color) : undefined}
               aria-label={`${longKo(d)}${has ? ` 운동함${ty ? `, ${TYPE_META[ty].label}` : ''}` : ''}`}
             >
               {parseDateStr(d).getDate()}

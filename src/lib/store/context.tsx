@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useState } from 'react';
+import type { SocialData } from '../social';
 import type { Member, Session } from '../types';
 import type { DataStore } from './types';
 
@@ -32,6 +33,26 @@ export function useSessionsFrom(fromDate: string): Session[] {
   const [list, setList] = useState<Session[]>(() => initial<Session[]>(store, (cb) => store.subscribeFrom(fromDate, cb), []));
   useEffect(() => store.subscribeFrom(fromDate, setList), [store, fromDate]);
   return list;
+}
+
+const EMPTY_SOCIAL: SocialData = { reactions: [], comments: [] };
+
+/** 리액션·코멘트. 가족 공유가 없으면 null */
+export function useSocial(): SocialData | null {
+  const store = useStore();
+  const social = store.social;
+  const [data, setData] = useState<SocialData>(() =>
+    social ? initial<SocialData>(store, (cb) => social.subscribe(cb), EMPTY_SOCIAL) : EMPTY_SOCIAL
+  );
+  useEffect(() => (social ? social.subscribe(setData) : undefined), [social]);
+  return social ? data : null;
+}
+
+/** 가족 안에서 겹치지 않게 배정된 내 색 */
+export function useMyColor(): string {
+  const store = useStore();
+  const members = useMembers();
+  return members.find((m) => m.uid === store.me.uid)?.color ?? store.me.color;
 }
 
 export function useMembers(): Member[] {

@@ -27,8 +27,9 @@ import {
   type Firestore
 } from 'firebase/firestore';
 import type { FirebaseWebConfig } from '../config';
-import { DEFAULT_WEEKLY_GOAL, autoColor, type Member, type NewSession, type ProfilePatch, type Session } from '../types';
+import { DEFAULT_WEEKLY_GOAL, autoColor, withFamilyColors, type Member, type NewSession, type ProfilePatch, type Session } from '../types';
 import { createFirebaseVideos } from '../videos/remote-firebase';
+import { createCloudSocial } from './social-cloud';
 import type { RemoteVideoService } from '../videos/remote';
 import type { DataStore } from './types';
 
@@ -196,6 +197,7 @@ export function createCloudStore(cloud: Cloud, user: User, me: Member, videos?: 
     me,
     email: user.email,
     videos,
+    social: createCloudSocial(cloud.db, user.uid),
     subscribeMine(cb) {
       // 단일 필드 조건만 사용 → 복합 색인 설정 불필요
       return onSnapshot(query(col, where('uid', '==', user.uid)), (snap) =>
@@ -210,10 +212,12 @@ export function createCloudStore(cloud: Cloud, user: User, me: Member, videos?: 
     subscribeMembers(cb) {
       return onSnapshot(collection(cloud.db, 'users'), (snap) =>
         cb(
-          snap.docs.map((d) => {
-            const x = d.data() as Partial<Member>;
-            return { uid: d.id, name: x.name ?? '가족', color: x.color ?? autoColor(d.id), photo: x.photo ?? null, weeklyGoal: x.weeklyGoal };
-          })
+          withFamilyColors(
+            snap.docs.map((d) => {
+              const x = d.data() as Partial<Member>;
+              return { uid: d.id, name: x.name ?? '가족', color: autoColor(d.id), photo: x.photo ?? null, weeklyGoal: x.weeklyGoal };
+            })
+          )
         )
       , (e) => console.warn('members', e));
     },

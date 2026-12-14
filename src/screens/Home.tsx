@@ -1,11 +1,13 @@
 import { useState } from 'react';
 import { IconCheck, IconChevron, IconPlay, IconPlus, IconShare } from '../components/Icons';
+import { NewsCard, SessionSheet } from '../components/Social';
 import { Avatar, GoalBar, TypeBadge, isIOS, isStandalone, useToast } from '../components/ui';
 import { isDemoBuild } from '../lib/config';
 import { addDays, longKo, todayStr, weekDays, weekStart, weekdayKo, dayNum } from '../lib/date';
 import { currentStreak } from '../lib/stats';
-import { useMembers, useMySessions, useSessionsFrom, useStore } from '../lib/store/context';
-import { DEFAULT_WEEKLY_GOAL, TYPE_META, type Session } from '../lib/types';
+import { markSeen, useActivity } from '../lib/social';
+import { useMembers, useMySessions, useSessionsFrom, useSocial, useStore, useMyColor } from '../lib/store/context';
+import { DEFAULT_WEEKLY_GOAL, TYPE_META, textFill, type Session } from '../lib/types';
 import { getVideo, useVideos } from '../lib/videos/library';
 import { AddSession } from './AddSession';
 
@@ -25,6 +27,7 @@ function dayLabel(d: string, today: string): string {
 
 export function Home({ onPlay, goTab }: { onPlay: (videoId: string, sessionId?: string) => void; goTab: (t: Tab) => void }) {
   const store = useStore();
+  const myColor = useMyColor();
   const toast = useToast();
   const mine = useMySessions();
   const members = useMembers();
@@ -35,6 +38,10 @@ export function Home({ onPlay, goTab }: { onPlay: (videoId: string, sessionId?: 
   const familyWeek = useSessionsFrom(ws);
   const [adding, setAdding] = useState(false);
   const [hideInstall, setHideInstall] = useState(false);
+  const social = useSocial();
+  const { unread } = useActivity(social ?? { reactions: [], comments: [] }, store.me.uid);
+  const [openSid, setOpenSid] = useState<string | null>(null);
+  const openSession = openSid ? mine.find((s) => s.id === openSid) : undefined;
 
   const todays = mine.filter((s) => s.date === today && s.status !== 'skipped').sort(byTime);
   const next = todays.find((s) => s.status === 'planned') ?? null;
@@ -136,6 +143,20 @@ export function Home({ onPlay, goTab }: { onPlay: (videoId: string, sessionId?: 
         )}
       </section>
 
+      {social && unread.length > 0 && (
+        <NewsCard
+          unread={unread}
+          members={members}
+          sessions={mine}
+          onOpen={(s) => {
+            markSeen(store.me.uid);
+            setOpenSid(s.id);
+          }}
+          onAll={() => goTab('team')}
+        />
+      )}
+      {openSession && social && <SessionSheet s={openSession} data={social} members={members} onClose={() => setOpenSid(null)} />}
+
       {/* 이번 주 목표 */}
       <section className="card week-goal" aria-label="이번 주 목표">
         <div className="card-head">
@@ -145,7 +166,7 @@ export function Home({ onPlay, goTab }: { onPlay: (videoId: string, sessionId?: 
             <span className="of">/ {goal}회</span>
           </span>
         </div>
-        <GoalBar done={weekDone.length} goal={goal} color={store.me.color} />
+        <GoalBar done={weekDone.length} goal={goal} color={myColor} />
         <ol className="week-dots" aria-label="요일별 운동">
           {week.map((d) => {
             const done = weekDone.filter((s) => s.date === d);
@@ -156,7 +177,7 @@ export function Home({ onPlay, goTab }: { onPlay: (videoId: string, sessionId?: 
                 <span className="wd">{weekdayKo(d)}</span>
                 <span
                   className={`wdot ${done.length ? 'done' : planned ? 'plan' : ''}`}
-                  style={done.length ? { background: t ? TYPE_META[t].color : store.me.color } : undefined}
+                  style={done.length ? textFill(t ? TYPE_META[t].color : myColor) : undefined}
                 >
                   {done.length ? <IconCheck /> : dayNum(d)}
                 </span>

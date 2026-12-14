@@ -14,9 +14,10 @@ import {
   type Cloud,
   type ProfileState
 } from './lib/store/cloud';
-import { StoreProvider, useStore } from './lib/store/context';
+import { useActivity } from './lib/social';
+import { StoreProvider, useSocial, useStore, useMyColor } from './lib/store/context';
 import { createLocalStore, getLocalProfile, saveLocalProfile, seedDemo } from './lib/store/local';
-import { autoColor, type Member } from './lib/types';
+import { type Member } from './lib/types';
 import { attachRemote } from './lib/videos/library';
 import { APP_NAME, AuthScreen, JoinFamily, ProfileSetup, Splash } from './screens/Auth';
 import { Family } from './screens/Family';
@@ -125,8 +126,11 @@ const TABS: { id: Tab; label: string; Icon: typeof IconHome }[] = [
   { id: 'records', label: '기록', Icon: IconStats }
 ];
 
+const EMPTY_SOCIAL = { reactions: [], comments: [] };
+
 function Shell() {
   const store = useStore();
+  const myColor = useMyColor();
   const [tab, setTab] = useState<Tab>('home');
   const [player, setPlayer] = useState<{ videoId: string; sessionId?: string } | null>(null);
   const [settings, setSettings] = useState(false);
@@ -135,6 +139,8 @@ function Shell() {
   const closeSettings = useCallback(() => setSettings(false), []);
   const remote = store.videos ?? null;
   const uid = store.me.uid;
+  const social = useSocial();
+  const { unread } = useActivity(social ?? EMPTY_SOCIAL, uid);
 
   // 가족 서버 영상 목록 연결. 미리보기 빌드는 가짜 서버로 화면 흐름을 보여 준다.
   useLayoutEffect(() => {
@@ -156,10 +162,10 @@ function Shell() {
   }, [tab]);
 
   return (
-    <div className="app" style={{ ['--member' as string]: store.me.color }}>
+    <div className="app" style={{ ['--member' as string]: myColor }}>
       <header className="topbar">
         <span className="brand">
-          <Avatar name={store.me.name} color={store.me.color || autoColor(store.me.uid)} photo={store.me.photo} size={32} />
+          <Avatar name={store.me.name} color={myColor} photo={store.me.photo} size={32} />
           {APP_NAME}
         </span>
         <button className="icon-btn" aria-label="설정" onClick={() => setSettings(true)}>
@@ -180,8 +186,17 @@ function Shell() {
 
       <nav className="tabbar" aria-label="화면">
         {TABS.map(({ id, label, Icon }) => (
-          <button key={id} className={tab === id ? 'on' : ''} aria-current={tab === id ? 'page' : undefined} onClick={() => setTab(id)}>
-            <Icon />
+          <button
+            key={id}
+            className={tab === id ? 'on' : ''}
+            aria-current={tab === id ? 'page' : undefined}
+            aria-label={id === 'team' && unread.length ? `${label}, 새 소식 ${unread.length}개` : undefined}
+            onClick={() => setTab(id)}
+          >
+            <span className="tab-icon">
+              <Icon />
+              {id === 'team' && unread.length > 0 && <span className="tab-dot" aria-hidden="true" />}
+            </span>
             <span>{label}</span>
           </button>
         ))}

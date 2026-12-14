@@ -13,6 +13,12 @@
   --brand: #00c595;
   --brand-text: #00805f;
   --hi: var(--brand);
+  /* 보조 팔레트(첨부 이미지): 유형·가족 색, 아쿠아는 강조 바탕(연하게)에만 */
+  --blue: #00bbf9;
+  --aqua: #00f5d4;
+  --yellow: #fee440;
+  --pink: #f15bb5;
+  --purple: #9b5de5;
   --hi-ink: #0a1f17;
   --danger: #c92e39;
   --member: #00805f;
@@ -173,7 +179,7 @@ textarea {
 }
 
 .tabbar button.on svg {
-  color: var(--member);
+  color: var(--brand-text);
 }
 
 .icon-btn {
@@ -262,9 +268,9 @@ textarea {
 }
 
 .btn.done {
-  background: var(--member);
-  border-color: var(--member);
-  color: #fff;
+  background: var(--brand);
+  border-color: var(--brand);
+  color: var(--hi-ink);
   opacity: 1;
 }
 
@@ -603,9 +609,9 @@ textarea {
 }
 
 .check.on {
-  background: var(--member);
-  border-color: var(--member);
-  color: #fff;
+  background: var(--brand);
+  border-color: var(--brand);
+  color: var(--hi-ink);
 }
 
 .empty {
@@ -662,7 +668,7 @@ textarea {
 .bar span {
   display: block;
   height: 100%;
-  background: var(--member);
+  background: var(--brand);
   transition: width 0.2s;
 }
 
@@ -1086,7 +1092,7 @@ textarea {
   font-size: 96px;
   line-height: 0.85;
   font-weight: 700;
-  color: var(--member);
+  color: var(--brand-text);
 }
 
 .streak .unit {
@@ -1619,7 +1625,7 @@ textarea {
   line-height: 1.5;
   white-space: nowrap;
   background: color-mix(in srgb, var(--type) 14%, var(--surface));
-  color: color-mix(in srgb, var(--type) 55%, var(--ink));
+  color: color-mix(in srgb, var(--type) 40%, var(--ink));
 }
 
 .type-badge.sm {
@@ -2037,8 +2043,8 @@ textarea {
   font-weight: 800;
   padding: 4px 12px;
   border-radius: 999px;
-  background: var(--type);
-  color: #fff;
+  background: color-mix(in srgb, var(--type) 24%, var(--surface));
+  color: color-mix(in srgb, var(--type) 40%, var(--ink));
 }
 
 .classes {
@@ -2146,8 +2152,9 @@ textarea {
 }
 
 .check.on {
-  background: var(--member);
-  border-color: var(--member);
+  background: var(--brand);
+  border-color: var(--brand);
+  color: var(--hi-ink);
 }
 
 /* ---------- 영상 ---------- */
@@ -2381,8 +2388,8 @@ textarea {
 }
 
 .lb-hit {
-  background: color-mix(in srgb, var(--brand) 16%, var(--surface));
-  color: var(--brand-text);
+  background: color-mix(in srgb, var(--aqua) 45%, var(--surface));
+  color: var(--ink);
 }
 
 .lb-figs {
@@ -2616,7 +2623,7 @@ textarea {
 
 /* 저장 위치: 이 iPhone에 있음 = 가족색, 서버에서 재생 = 회색 테두리 점, 기기에만 = 노랑 */
 .video-info .where.on-device {
-  color: var(--member);
+  color: var(--brand-text);
 }
 
 .video-info .where.on-server::before {
@@ -2770,4 +2777,401 @@ textarea {
 
 .menu-group .hint {
   margin: 0;
+}
+
+/* ---------- v6: 첨부 팔레트 ---------- */
+/* 옐로·아쿠아처럼 밝은 색 칸도 빈 칸과 구분되게 얇은 테두리 */
+.goal-bar .on,
+.cell.done,
+.mc.done,
+.wdot.done,
+.mark.done {
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.12);
+}
+
+/* ---------- v6: 리액션·코멘트 ---------- */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.feed {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.feed h2 {
+  margin: 0;
+  font-size: 18px;
+}
+
+.feed-range {
+  margin-left: 6px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.feed-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.feed-card {
+  background: var(--surface);
+  border-radius: var(--r-lg);
+  padding: 14px 14px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* 내 기록에 새 리액션·코멘트가 온 카드 */
+.feed-card.fresh {
+  box-shadow: inset 0 0 0 2px var(--brand);
+}
+
+.feed-open {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  color: inherit;
+}
+
+.feed-main {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  flex: 1;
+}
+
+.feed-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  font-size: 14px;
+}
+
+.feed-when {
+  color: var(--muted);
+}
+
+.new-tag {
+  font-size: 12px;
+  font-weight: 700;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--brand);
+  color: var(--hi-ink);
+}
+
+.feed-title {
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.feed-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.feed-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.react-bar,
+.react-sum {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.react-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 44px;
+  min-height: 40px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1.5px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 18px;
+  line-height: 1;
+}
+
+.react-btn .num {
+  font-size: 14px;
+  font-weight: 700;
+}
+
+/* 내가 보낸 리액션 */
+.react-btn.on {
+  border-color: var(--brand);
+  background: color-mix(in srgb, var(--aqua) 40%, var(--surface));
+}
+
+.react-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 30px;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: var(--cell);
+  font-size: 16px;
+}
+
+.react-chip .num {
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.comment-btn {
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1.5px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.ss-head {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+
+.ss-what {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.ss-title {
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.ss-sub {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.ss-group {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+.ss-group h3 {
+  margin: 0;
+  font-size: 15px;
+}
+
+.ss-group .hint {
+  margin: 0;
+}
+
+.who-reacted {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+}
+
+.who-reacted li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+}
+
+.who-emoji {
+  font-size: 18px;
+}
+
+.comment-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.comment {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+}
+
+.comment-body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.comment-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.comment-meta b {
+  color: var(--ink);
+}
+
+.comment-text {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+}
+
+.link.danger {
+  color: var(--danger);
+}
+
+.comment-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.comment-form textarea {
+  resize: none;
+}
+
+.comment-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.comment-actions .hint {
+  margin: 0;
+}
+
+.comment-actions .btn {
+  min-height: 44px;
+  padding: 0 22px;
+}
+
+/* 홈: 새 소식 */
+.news-card {
+  background: color-mix(in srgb, var(--aqua) 22%, var(--surface));
+}
+
+.news-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 7px;
+  margin-left: 4px;
+  border-radius: 999px;
+  background: var(--brand);
+  color: var(--hi-ink);
+  font-size: 13px;
+  vertical-align: 2px;
+}
+
+.news-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.news-item {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  width: 100%;
+  padding: 8px 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  color: inherit;
+  font-size: 15px;
+  line-height: 1.45;
+}
+
+.news-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.news-time {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+/* 탭: 새 소식 점 */
+.tab-icon {
+  position: relative;
+  display: inline-flex;
+}
+
+.tab-dot {
+  position: absolute;
+  top: -2px;
+  right: -5px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--pink);
+  box-shadow: 0 0 0 2px var(--surface);
 }

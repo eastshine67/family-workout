@@ -109,6 +109,42 @@ service cloud.firestore {
       allow delete: if isMember() && resource.data.uploadedBy == request.auth.uid;
     }
 
+    // 리액션·코멘트를 달 수 있는 기록: 존재하고, 완료됐고, 주인이 맞아야 함
+    function doneSessionOf(sid, owner) {
+      let sess = get(/databases/$(database)/documents/sessions/$(sid)).data;
+      return sess.status == 'done' && sess.uid == owner;
+    }
+
+    // 리액션: 기록 하나에 한 사람당 하나(문서 ID = 기록ID_보낸사람). 내 기록에는 못 보냄
+    match /reactions/{rid} {
+      allow read: if isMember();
+      allow create, update: if isMember()
+        && request.resource.data.keys().hasOnly(['sid', 'owner', 'uid', 'emoji', 'at'])
+        && request.resource.data.uid == request.auth.uid
+        && rid == request.resource.data.sid + '_' + request.auth.uid
+        && request.resource.data.emoji in ['like', 'heart', 'fire', 'clap', 'muscle']
+        && request.resource.data.at is int
+        && request.resource.data.owner != request.auth.uid
+        && doneSessionOf(request.resource.data.sid, request.resource.data.owner);
+      allow delete: if isMember() && resource.data.uid == request.auth.uid;
+    }
+
+    // 코멘트: 200자까지, 기록 주인도 답할 수 있음. 고치기는 없고, 지우기는 쓴 사람과 기록 주인만
+    match /comments/{cid} {
+      allow read: if isMember();
+      allow create: if isMember()
+        && request.resource.data.keys().hasOnly(['sid', 'owner', 'uid', 'text', 'at'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.text is string
+        && request.resource.data.text.size() > 0
+        && request.resource.data.text.size() <= 200
+        && request.resource.data.at is int
+        && doneSessionOf(request.resource.data.sid, request.resource.data.owner);
+      allow update: if false;
+      allow delete: if isMember()
+        && (resource.data.uid == request.auth.uid || resource.data.owner == request.auth.uid);
+    }
+
     // 그 밖의 모든 경로는 차단
     match /{document=**} {
       allow read, write: if false;

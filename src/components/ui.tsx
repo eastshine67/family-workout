@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
-import { TYPE_META, WORKOUT_TYPES, type WorkoutType } from '../lib/types';
+import { TYPE_META, WORKOUT_TYPES, textFill, type WorkoutType } from '../lib/types';
 import { IconClose } from './Icons';
 
 /* ---------- Sheet: 아래에서 올라오는 패널 ---------- */
@@ -113,7 +113,7 @@ export function Avatar({ name, color, photo, size = 32 }: { name: string; color:
     return <img className="avatar avatar-img" src={photo} alt="" width={size} height={size} style={{ width: size, height: size, borderColor: color }} />;
   }
   return (
-    <span className="avatar" style={{ background: color, width: size, height: size, fontSize: size * 0.45 }} aria-hidden="true">
+    <span className="avatar" style={{ ...textFill(color), width: size, height: size, fontSize: size * 0.45 }} aria-hidden="true">
       {name.slice(0, 1)}
     </span>
   );

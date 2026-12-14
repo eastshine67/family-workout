@@ -2,13 +2,14 @@ import { useEffect, useState } from 'react';
 import { IconClose } from '../components/Icons';
 import { PhotoPicker, fmtBytes, isStandalone, useToast } from '../components/ui';
 import { clearFirebaseConfig, envConfig, saveFirebaseConfigText } from '../lib/config';
-import { useStore } from '../lib/store/context';
+import { useStore, useMyColor } from '../lib/store/context';
 import { DEFAULT_WEEKLY_GOAL } from '../lib/types';
 import { APP_NAME } from './Auth';
 import { requestPersist, storageInfo, type StorageInfo } from '../lib/videos/storage';
 
 export function Settings({ onClose }: { onClose: () => void }) {
   const store = useStore();
+  const myColor = useMyColor();
   const toast = useToast();
   const [name, setName] = useState(store.me.name);
   const [photo, setPhoto] = useState<string | null>(store.me.photo ?? null);
@@ -61,7 +62,7 @@ export function Settings({ onClose }: { onClose: () => void }) {
       <div className="page-body">
         <section className="set-group">
           <h2>내 프로필</h2>
-          <PhotoPicker value={photo} onChange={setPhoto} name={name} color={store.me.color} />
+          <PhotoPicker value={photo} onChange={setPhoto} name={name} color={myColor} />
           <label className="field">
             <span>가족에게 보일 이름</span>
             <input value={name} onChange={(e) => setName(e.target.value)} maxLength={12} placeholder="예: 동엽, 지민" />

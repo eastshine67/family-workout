@@ -1,4 +1,5 @@
 import type { Member, NewSession, ProfilePatch, Session } from '../types';
+import type { SocialService } from '../social';
 import type { RemoteVideoService } from '../videos/remote';
 
 export type Unsubscribe = () => void;
@@ -19,5 +20,7 @@ export interface DataStore {
   getInviteCode?(): Promise<string | null>;
   /** 가족 서버 영상(가족 공유 모드에서 Storage가 설정된 경우) */
   videos?: RemoteVideoService;
+  /** 리액션·코멘트(가족 공유 모드와 미리보기에서만) */
+  social?: SocialService;
   signOut?(): Promise<void>;
 }

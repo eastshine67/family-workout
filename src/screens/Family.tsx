@@ -1,9 +1,11 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { IconChevron } from '../components/Icons';
+import { ReactionBar, SessionSheet, memberOf } from '../components/Social';
 import { Avatar, GoalBar, TypeBadge } from '../components/ui';
 import { addDays, dayNum, shortKo, todayStr, weekDays, weekStart, weekdayKo } from '../lib/date';
-import { useMembers, useSessionsFrom, useStore } from '../lib/store/context';
-import { DEFAULT_WEEKLY_GOAL, type Session } from '../lib/types';
+import { getSeen, markSeen } from '../lib/social';
+import { useMembers, useSessionsFrom, useSocial, useStore } from '../lib/store/context';
+import { DEFAULT_WEEKLY_GOAL, textFill, type Session } from '../lib/types';
 
 export function Family({ onOpenSettings }: { onOpenSettings: () => void }) {
   const store = useStore();
@@ -14,6 +16,30 @@ export function Family({ onOpenSettings }: { onOpenSettings: () => void }) {
   const days = weekDays(ws);
   const weekEnd = days[6];
   const isThisWeek = ws === weekStart(today);
+  const social = useSocial();
+  const me = store.me.uid;
+  const [openId, setOpenId] = useState<string | null>(null);
+  // 이 탭을 열기 전까지 본 시각: 그 뒤에 온 리액션·코멘트에 '새 소식' 표시. 탭을 열면 모두 읽음 처리
+  const [seenBefore] = useState(() => getSeen(me));
+  const hasSocial = social !== null;
+  useEffect(() => {
+    if (hasSocial) markSeen(me);
+  }, [hasSocial, me]);
+
+  // 이번 주를 볼 때는 최근 7일(월요일에도 지난 며칠의 기록에 반응할 수 있게), 지난 주는 그 주 기록
+  const recentFrom = addDays(today, -6);
+  const recent = useSessionsFrom(recentFrom);
+  const feedFrom = isThisWeek ? recentFrom : ws;
+  const feedTo = isThisWeek ? today : weekEnd;
+  const feedSource = isThisWeek ? recent : sessions;
+  const feed = useMemo(
+    () =>
+      feedSource
+        .filter((s) => s.status === 'done' && s.date >= feedFrom && s.date <= feedTo)
+        .sort((a, b) => (a.date === b.date ? (b.completedAt ?? b.createdAt) - (a.completedAt ?? a.createdAt) : b.date.localeCompare(a.date))),
+    [feedSource, feedFrom, feedTo]
+  );
+  const openSession = openId ? feedSource.find((s) => s.id === openId) ?? sessions.find((s) => s.id === openId) : undefined;
 
   const grid = useMemo(() => {
     const m = new Map<string, Session[]>();
@@ -112,6 +138,52 @@ export function Family({ onOpenSettings }: { onOpenSettings: () => void }) {
         ))}
       </ol>
 
+      {social && (
+        <section className="feed" aria-label="가족 운동 소식">
+          <h2>
+            가족 운동 소식 <span className="feed-range">{isThisWeek ? '최근 7일' : `${shortKo(ws)} – ${shortKo(weekEnd)}`}</span>
+          </h2>
+          {feed.length === 0 ? (
+            <p className="hint">{isThisWeek ? '최근 7일 동안 완료한 운동이 아직 없어요.' : '이 주에 완료한 운동이 없어요.'}</p>
+          ) : (
+            <ul className="feed-list">
+              {feed.map((s) => {
+                const m = memberOf(members, s.uid);
+                const nComments = social.comments.filter((c) => c.sid === s.id).length;
+                const fresh =
+                  s.uid === me &&
+                  [...social.reactions, ...social.comments].some((x) => x.sid === s.id && x.uid !== me && x.at > seenBefore);
+                return (
+                  <li key={s.id} className={`feed-card ${fresh ? 'fresh' : ''}`}>
+                    <button className="feed-open" onClick={() => setOpenId(s.id)} aria-label={`${s.uid === me ? '내' : `${m.name}님의`} ${s.title} 자세히 보기`}>
+                      <Avatar name={m.name} color={m.color} photo={m.photo} size={36} />
+                      <span className="feed-main">
+                        <span className="feed-line">
+                          <b>{s.uid === me ? '나' : m.name}</b>
+                          <span className="feed-when">{s.date === today ? '오늘' : s.date === addDays(today, -1) ? '어제' : shortKo(s.date)}</span>
+                          {fresh && <span className="new-tag">새 소식</span>}
+                        </span>
+                        <span className="feed-title">{s.title}</span>
+                        <span className="feed-meta">
+                          <TypeBadge type={s.type} size="sm" />
+                          {s.durationMin ? <span>{s.durationMin}분</span> : null}
+                        </span>
+                      </span>
+                    </button>
+                    <div className="feed-actions">
+                      <ReactionBar s={s} data={social} me={me} />
+                      <button className="comment-btn" onClick={() => setOpenId(s.id)}>
+                        코멘트{nComments ? <span className="num"> {nComments}</span> : null}
+                      </button>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </section>
+      )}
+
       <div className="board" role="table" aria-label="가족별 요일 운동">
         <div className="board-row board-headrow" role="row">
           <span className="board-name" role="columnheader">
@@ -140,7 +212,7 @@ export function Family({ onOpenSettings }: { onOpenSettings: () => void }) {
                   role="cell"
                   aria-label={`${m.name} ${shortKo(d)} ${label}`}
                   className={`cell ${done ? 'done' : planned ? 'plan' : ''} ${d === today ? 'is-today' : ''} ${d > today ? 'future' : ''}`}
-                  style={done ? { background: m.color } : planned ? { borderColor: m.color } : undefined}
+                  style={done ? textFill(m.color) : planned ? { borderColor: m.color } : undefined}
                 >
                   {done > 1 ? done : ''}
                 </span>
@@ -177,6 +249,8 @@ export function Family({ onOpenSettings }: { onOpenSettings: () => void }) {
           </ul>
         </section>
       )}
+
+      {openSession && social && <SessionSheet s={openSession} data={social} members={members} onClose={() => setOpenId(null)} />}
 
       {soloLocal && (
         <div className="callout">

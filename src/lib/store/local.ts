@@ -1,14 +1,17 @@
 import { isDemoBuild } from '../config';
 import { addDays, todayStr, weekStart } from '../date';
 import type { Member, NewSession, ProfilePatch, Session, WorkoutType } from '../types';
-import { DEFAULT_WEEKLY_GOAL, MEMBER_COLORS, autoColor } from '../types';
+import { DEFAULT_WEEKLY_GOAL, MEMBER_COLORS, autoColor, withFamilyColors } from '../types';
+import { COMMENT_MAX, reactionId, type Comment, type Reaction, type SocialService } from '../social';
 import type { DataStore } from './types';
 
 // 미리보기(데모) 빌드는 저장 공간을 분리해, 화면 구조가 바뀌어도 새 예시 데이터로 시작한다.
-const NS = isDemoBuild ? 'fw.demo2.' : 'fw.local.';
+const NS = isDemoBuild ? 'fw.demo3.' : 'fw.local.';
 const SKEY = `${NS}sessions`;
 const PKEY = `${NS}profile`;
 const DKEY = `${NS}demoMembers`;
+const RKEY = `${NS}reactions`;
+const CKEY = `${NS}comments`;
 
 function read<T>(key: string, fallback: T): T {
   try {
@@ -114,12 +117,76 @@ export function seedDemo(me: Member) {
   sample.push({ ...mk(me.uid, today, 3, 'planned'), plannedTime: '19:30' });
   sample.push({ ...mk(me.uid, addDays(today, 1), 1, 'planned'), plannedTime: '07:00' });
   setSessions([...memSessions, ...sample]);
+
+  // 예시 리액션·코멘트: 내 최근 기록 두 개와 가족 기록에
+  const now = Date.now();
+  const mineDone = sample.filter((s) => s.uid === me.uid && s.status === 'done').sort((a, b) => (a.date < b.date ? 1 : -1));
+  const famDone = sample.filter((s) => s.uid !== me.uid && s.status === 'done').sort((a, b) => (a.date < b.date ? 1 : -1));
+  const r = (s: Session, who: string, emoji: Reaction['emoji'], ago: number): Reaction => ({
+    id: reactionId(s.id, who),
+    sid: s.id,
+    owner: s.uid,
+    uid: who,
+    emoji,
+    at: now - ago
+  });
+  const c = (s: Session, who: string, text: string, ago: number): Comment => ({ id: uid(), sid: s.id, owner: s.uid, uid: who, text, at: now - ago });
+  const H = 3600000;
+  const reactions: Reaction[] = [];
+  const comments: Comment[] = [];
+  if (mineDone[0]) {
+    reactions.push(r(mineDone[0], 'demo-mom', 'heart', 2 * H), r(mineDone[0], 'demo-dad', 'muscle', 40 * 60000));
+    comments.push(c(mineDone[0], 'demo-mom', '어제도 하고 오늘도 했네! 대단해 👏', 30 * 60000));
+  }
+  if (mineDone[1]) reactions.push(r(mineDone[1], 'demo-sis', 'fire', 26 * H));
+  if (famDone[0]) {
+    reactions.push(r(famDone[0], 'demo-dad', 'like', 3 * H));
+    comments.push(c(famDone[0], 'demo-sis', '나도 내일 같이 할래요', 2 * H));
+  }
+  if (famDone[1]) reactions.push(r(famDone[1], 'demo-mom', 'clap', 5 * H));
+  write(RKEY, reactions);
+  write(CKEY, comments);
+  emitSocial();
+}
+
+// ---------- 미리보기 전용 리액션·코멘트 ----------
+
+const socialSubs = new Set<() => void>();
+const emitSocial = () => socialSubs.forEach((f) => f());
+
+function demoSocial(me: Member): SocialService {
+  return {
+    subscribe(cb) {
+      const run = () => cb({ reactions: read<Reaction[]>(RKEY, []), comments: read<Comment[]>(CKEY, []) });
+      socialSubs.add(run);
+      run();
+      return () => socialSubs.delete(run);
+    },
+    async react(s, emoji) {
+      const id = reactionId(s.id, me.uid);
+      const rest = read<Reaction[]>(RKEY, []).filter((x) => x.id !== id);
+      write(RKEY, emoji ? [...rest, { id, sid: s.id, owner: s.uid, uid: me.uid, emoji, at: Date.now() }] : rest);
+      emitSocial();
+    },
+    async comment(s, text) {
+      const t = text.trim().slice(0, COMMENT_MAX);
+      if (!t) return;
+      write(CKEY, [...read<Comment[]>(CKEY, []), { id: uid(), sid: s.id, owner: s.uid, uid: me.uid, text: t, at: Date.now() }]);
+      emitSocial();
+    },
+    async removeComment(cm) {
+      write(CKEY, read<Comment[]>(CKEY, []).filter((x) => x.id !== cm.id));
+      emitSocial();
+    }
+  };
 }
 
 export function createLocalStore(me: Member): DataStore {
   return {
     mode: 'local',
     me,
+    // 가족이 없는 '이 기기에만 저장' 모드에서는 리액션·코멘트를 쓰지 않는다(미리보기만 예시 가족으로 보여 줌)
+    social: isDemoBuild ? demoSocial(me) : undefined,
     subscribeMine(cb) {
       const run = () => cb(memSessions.filter((s) => s.uid === me.uid));
       listeners.add(run);
@@ -135,7 +202,7 @@ export function createLocalStore(me: Member): DataStore {
     subscribeMembers(cb) {
       const run = () => {
         const p = getLocalProfile() ?? me;
-        cb([p, ...demoMembers()]);
+        cb(withFamilyColors([p, ...demoMembers()]));
       };
       listeners.add(run);
       run();

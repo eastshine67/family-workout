@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { IconCheck, IconMore, IconPlay, IconPlus } from '../components/Icons';
 import { Sheet, TypeBadge, TypePicker, useToast } from '../components/ui';
 import { addDays, dayNum, longKo, todayStr, weekStart, weekdayKo, parseDateStr } from '../lib/date';
-import { useMySessions, useStore } from '../lib/store/context';
+import { useMySessions, useStore, useMyColor } from '../lib/store/context';
 import { TYPE_META, type Session, type WorkoutType } from '../lib/types';
 import { getVideo, useVideos } from '../lib/videos/library';
 import { AddSession } from './AddSession';
@@ -16,7 +16,7 @@ function dayType(items: Session[]): WorkoutType | null {
 }
 
 export function Schedule({ onPlay }: { onPlay: (videoId: string, sessionId?: string) => void }) {
-  const store = useStore();
+  const myColor = useMyColor();
   const mine = useMySessions();
   useVideos();
   const today = todayStr();
@@ -80,9 +80,9 @@ export function Schedule({ onPlay }: { onPlay: (videoId: string, sessionId?: str
                   className={`mark ${done.length ? 'done' : planned ? 'plan' : ''}`}
                   style={
                     done.length
-                      ? { background: t ? TYPE_META[t].color : store.me.color }
+                      ? { background: t ? TYPE_META[t].color : myColor }
                       : planned
-                        ? { borderColor: t ? TYPE_META[t].color : store.me.color }
+                        ? { borderColor: t ? TYPE_META[t].color : myColor }
                         : undefined
                   }
                 />
@@ -123,10 +123,11 @@ export function Schedule({ onPlay }: { onPlay: (videoId: string, sessionId?: str
 
 function ClassCard({ s, onPlay, onMore }: { s: Session; onPlay: (v: string, sid?: string) => void; onMore: () => void }) {
   const store = useStore();
+  const myColor = useMyColor();
   const toast = useToast();
   const video = getVideo(s.videoId);
   const done = s.status === 'done';
-  const color = s.type ? TYPE_META[s.type].color : store.me.color;
+  const color = s.type ? TYPE_META[s.type].color : myColor;
 
   function toggleDone() {
     const next = done ? 'planned' : 'done';
