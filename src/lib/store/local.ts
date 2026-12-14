@@ -6,7 +6,7 @@ import { COMMENT_MAX, reactionId, type Comment, type Reaction, type SocialServic
 import type { DataStore } from './types';
 
 // 미리보기(데모) 빌드는 저장 공간을 분리해, 화면 구조가 바뀌어도 새 예시 데이터로 시작한다.
-const NS = isDemoBuild ? 'fw.demo3.' : 'fw.local.';
+const NS = isDemoBuild ? 'fw.demo4.' : 'fw.local.';
 const SKEY = `${NS}sessions`;
 const PKEY = `${NS}profile`;
 const DKEY = `${NS}demoMembers`;
@@ -67,6 +67,13 @@ function demoMembers(): Member[] {
   return read<Member[]>(DKEY, []);
 }
 
+/** 미리보기 전용: 다른 가족이 예약을 추가하는 상황(실시간 표시 확인용) */
+if (isDemoBuild && typeof window !== 'undefined') {
+  (window as unknown as { __fwDemoAdd?: (s: Partial<Session> & { uid: string; date: string; title: string }) => void }).__fwDemoAdd = (x) => {
+    setSessions([...memSessions, { status: 'planned', createdAt: Date.now(), id: uid(), ...x } as Session]);
+  };
+}
+
 /** 미리보기용 예시 가족 데이터(로컬 모드 전용) */
 export function seedDemo(me: Member) {
   if (demoMembers().length) return;
@@ -106,9 +113,13 @@ export function seedDemo(me: Member) {
       const d = addDays(start, i);
       if (d > today) break;
       if ((i + fi) % 3 === 2) continue;
-      sample.push(mk(f.uid, d, i + fi, 'done'));
+      sample.push({ ...mk(f.uid, d, i + fi, 'done'), plannedTime: ['09:00', '19:00', '20:00'][fi] });
     }
   });
+  // 가족의 오늘·내일 예약 예시(같은 시간 예약 표시를 볼 수 있게)
+  sample.push({ ...mk(family[0].uid, today, 1, 'planned'), plannedTime: '19:00' });
+  sample.push({ ...mk(family[2].uid, today, 3, 'planned'), plannedTime: '19:30' });
+  sample.push({ ...mk(family[1].uid, addDays(today, 1), 2, 'planned'), plannedTime: '08:00' });
   for (let i = 1; i <= 9; i++) {
     if (i === 4 || i === 8) continue;
     sample.push(mk(me.uid, addDays(today, -i), i, 'done'));

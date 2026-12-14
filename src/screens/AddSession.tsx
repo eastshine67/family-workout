@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { useFamilyBookings } from '../lib/familyBookings';
 import { HourPicker, Sheet, TypeBadge, TypePicker, useToast } from '../components/ui';
 import { longKo, todayStr } from '../lib/date';
 import { useStore } from '../lib/store/context';
@@ -28,6 +29,7 @@ export function AddSession({
   const [type, setType] = useState<WorkoutType | null>(null);
   const [minutes, setMinutes] = useState('');
   const [time, setTime] = useState(initialTime);
+  const family = useFamilyBookings(date);
   const [note, setNote] = useState('');
   const isPast = date < todayStr();
   const canBeDone = date <= todayStr();
@@ -126,7 +128,7 @@ export function AddSession({
         </>
       )}
 
-      <HourPicker value={time} onChange={setTime} />
+      <HourPicker value={time} onChange={setTime} family={family} />
 
       <label className="field">
         <span>메모(선택)</span>

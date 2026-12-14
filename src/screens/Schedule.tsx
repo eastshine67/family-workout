@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { IconCheck, IconMore, IconPlay } from '../components/Icons';
+import { useFamilyBookings } from '../lib/familyBookings';
 import { HourPicker, Sheet, TypeBadge, TypePicker, useToast } from '../components/ui';
 import { useStore, useMyColor } from '../lib/store/context';
 import { TYPE_META, type Session, type WorkoutType } from '../lib/types';
@@ -79,6 +80,7 @@ export function SessionMenu({ s, onClose }: { s: Session; onClose: () => void })
   const [note, setNote] = useState(s.note ?? '');
   const [type, setType] = useState<WorkoutType | null>(s.type ?? null);
   const [time, setTime] = useState(s.plannedTime ?? '');
+  const family = useFamilyBookings(s.date, s.id);
   const [confirmDel, setConfirmDel] = useState(false);
   return (
     <Sheet title={s.title} onClose={onClose}>
@@ -86,7 +88,7 @@ export function SessionMenu({ s, onClose }: { s: Session; onClose: () => void })
         <span>운동 유형</span>
         <TypePicker value={type} onChange={setType} />
       </div>
-      <HourPicker value={time} onChange={setTime} label="시작 시간" />
+      <HourPicker value={time} onChange={setTime} label="시작 시간" family={family} />
       <label className="field">
         <span>메모</span>
         <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={80} placeholder="예: 덤벨 5kg" />

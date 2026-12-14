@@ -134,3 +134,16 @@ export const IconAward = (p: SVGProps<SVGSVGElement>) => (
     <path d="M8.5 14L7 21l5-3 5 3-1.5-7" />
   </svg>
 );
+
+export const IconPhone = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base(p)}>
+    <rect x="7" y="3" width="10" height="18" rx="2.5" />
+    <path d="M11 17.5h2" />
+  </svg>
+);
+
+export const IconCloud = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base(p)}>
+    <path d="M7.5 18.5h9.5a4 4 0 0 0 .6-7.96A5.5 5.5 0 0 0 7 10.2a4.2 4.2 0 0 0 .5 8.3z" />
+  </svg>
+);

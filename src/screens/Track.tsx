@@ -1,15 +1,12 @@
-import { useState } from 'react';
 import { useToast } from '../components/ui';
 import { useStore } from '../lib/store/context';
 import { DEFAULT_WEEKLY_GOAL } from '../lib/types';
 import { Family } from './Family';
-import { Stats } from './Stats';
 
-/** TRACK: 가족 주간 트래킹(순위·완료 기록·리액션)과 내 기록(통계) */
-export function Track({ onOpenSettings }: { onOpenSettings: () => void }) {
+/** 가족 팀: 가족 주간 트래킹(목표 달성·완료 기록·리액션) */
+export function TeamScreen({ onOpenSettings }: { onOpenSettings: () => void }) {
   const store = useStore();
   const toast = useToast();
-  const [view, setView] = useState<'family' | 'me'>('family');
   const goal = store.me.weeklyGoal ?? DEFAULT_WEEKLY_GOAL;
 
   async function changeGoal(n: number) {
@@ -29,7 +26,7 @@ export function Track({ onOpenSettings }: { onOpenSettings: () => void }) {
         <h1>우리 가족 주간 트래킹</h1>
         <p className="intro-sub">이번 주 가족별 목표 달성률과 완료한 클래스를 확인합니다.</p>
         <label className="goal-pill">
-          <span>내 주간 목표</span>
+          <span>주간 목표</span>
           <select value={goal} onChange={(e) => void changeGoal(Number(e.target.value))}>
             {[1, 2, 3, 4, 5, 6, 7].map((n) => (
               <option key={n} value={n}>
@@ -40,16 +37,7 @@ export function Track({ onOpenSettings }: { onOpenSettings: () => void }) {
         </label>
       </section>
 
-      <div className="seg view-seg" role="tablist" aria-label="보기">
-        <button role="tab" aria-selected={view === 'family'} className={view === 'family' ? 'on' : ''} onClick={() => setView('family')}>
-          가족 트래킹
-        </button>
-        <button role="tab" aria-selected={view === 'me'} className={view === 'me' ? 'on' : ''} onClick={() => setView('me')}>
-          내 기록
-        </button>
-      </div>
-
-      {view === 'family' ? <Family onOpenSettings={onOpenSettings} /> : <Stats />}
+      <Family onOpenSettings={onOpenSettings} />
     </div>
   );
 }

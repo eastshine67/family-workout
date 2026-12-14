@@ -3,7 +3,6 @@ import { IconChevron } from '../components/Icons';
 import { TypeBadge } from '../components/ui';
 import { addDays, longKo, parseDateStr, shortKo, toDateStr, todayStr, weekStart } from '../lib/date';
 import { bestStreak, currentStreak, recentWeeks, weekSummary } from '../lib/stats';
-import { WeekGoalCard } from './Home';
 import { useMySessions, useStore, useMyColor } from '../lib/store/context';
 import { DEFAULT_WEEKLY_GOAL, TYPE_META, WORKOUT_TYPES, textFill, type Session, type WorkoutType } from '../lib/types';
 
@@ -34,7 +33,11 @@ export function Stats() {
 
   return (
     <div className="screen stats" style={{ ['--member' as string]: color }}>
-      <WeekGoalCard />
+      <section className="intro-card" aria-label="내 운동 기록">
+        <p className="eyebrow">MY RECORDS</p>
+        <h1>내 운동 기록</h1>
+        <p className="intro-sub">연속 기록, 이번 주 운동량, 유형별 비율과 지난 기록을 확인합니다.</p>
+      </section>
 
       <section className="streak">
         <div className="streak-main">

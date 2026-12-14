@@ -5,7 +5,7 @@ import { Avatar, TypeBadge } from '../components/ui';
 import { addDays, dayNum, shortKo, todayStr, weekDays, weekStart, weekdayKo } from '../lib/date';
 import { getSeen, markSeen } from '../lib/social';
 import { useMembers, useSessionsFrom, useSocial, useStore } from '../lib/store/context';
-import { DEFAULT_WEEKLY_GOAL, textFill, type Session } from '../lib/types';
+import { DEFAULT_WEEKLY_GOAL, textFill, type Session, TYPE_META } from '../lib/types';
 
 export function Family({ onOpenSettings }: { onOpenSettings: () => void }) {
   const store = useStore();
@@ -173,9 +173,14 @@ export function Family({ onOpenSettings }: { onOpenSettings: () => void }) {
                         <span className="feed-title">{s.title}</span>
                         <span className="feed-meta">
                           <TypeBadge type={s.type} size="sm" />
-                          {s.durationMin ? <span>{s.durationMin}분</span> : null}
+                          {s.plannedTime ? <span className="num">{s.plannedTime}</span> : null}
                         </span>
                       </span>
+                      {s.durationMin ? (
+                        <span className="feed-min num" style={textFill(s.type ? TYPE_META[s.type].color : '#3661E2')}>
+                          {s.durationMin} MIN
+                        </span>
+                      ) : null}
                     </button>
                     <div className="feed-actions">
                       <ReactionBar s={s} data={social} me={me} />

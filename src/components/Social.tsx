@@ -250,7 +250,7 @@ export function NewsCard({
           새 소식 <span className="news-count num">{unread.length}</span>
         </h2>
         <button className="link" onClick={onAll}>
-          TRACK에서 보기
+          가족 팀에서 보기
         </button>
       </div>
       <ul className="news-list">

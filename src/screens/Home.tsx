@@ -1,14 +1,15 @@
 import { useState } from 'react';
-import { IconCheck, IconPlay, IconPlus, IconShare } from '../components/Icons';
+import { IconCheck, IconChevron, IconPlay, IconPlus, IconShare } from '../components/Icons';
 import { NewsCard, SessionSheet } from '../components/Social';
-import { GoalBar, TypeBadge, isIOS, isStandalone, useToast } from '../components/ui';
+import { Avatar, GoalBar, TypeBadge, isIOS, isStandalone, useToast } from '../components/ui';
 import { isDemoBuild } from '../lib/config';
 import { addDays, longKo, todayStr, weekDays, weekStart, weekdayKo, dayNum } from '../lib/date';
 import { currentStreak } from '../lib/stats';
 import { markSeen, useActivity } from '../lib/social';
-import { useMembers, useMySessions, useSocial, useStore, useMyColor } from '../lib/store/context';
+import { useMembers, useMySessions, useSessionsFrom, useSocial, useStore, useMyColor } from '../lib/store/context';
 import { DEFAULT_WEEKLY_GOAL, TYPE_META, textFill, type Session } from '../lib/types';
 import { getVideo, useVideos } from '../lib/videos/library';
+import { AddSession } from './AddSession';
 
 const byTime = (a: Session, b: Session) => {
   const ta = a.plannedTime ?? '99:99';
@@ -142,7 +143,7 @@ export function NewsSection({ onAll }: { onAll: () => void }) {
 }
 
 /** 다가오는 예약 3개 */
-export function UpcomingCard() {
+export function UpcomingCard({ onOpen }: { onOpen?: () => void }) {
   const mine = useMySessions();
   const today = todayStr();
   const upcoming = mine
@@ -153,9 +154,14 @@ export function UpcomingCard() {
     <section className="card" aria-label="다가오는 운동">
       <div className="card-head">
         <h2>다가오는 운동</h2>
+        {onOpen && (
+          <button className="link" onClick={onOpen}>
+            스케줄 보기
+          </button>
+        )}
       </div>
       {upcoming.length === 0 ? (
-        <p className="hint">예약한 운동이 없어요. 위 날짜를 골라 미리 예약해 두세요.</p>
+        <p className="hint">예약한 운동이 없어요. 스케줄에서 날짜와 시간을 골라 미리 예약해 두세요.</p>
       ) : (
         <ul className="up-list">
           {upcoming.map((s) => (
@@ -215,5 +221,63 @@ export function WeekGoalCard() {
         })}
       </ol>
     </section>
+  );
+}
+
+/** 가족 팀 이번 주 한눈에 */
+export function TeamMini({ onOpen }: { onOpen: () => void }) {
+  const members = useMembers();
+  const today = todayStr();
+  const ws = weekStart(today);
+  const week = weekDays(ws);
+  const familyWeek = useSessionsFrom(ws);
+  const team = members
+    .map((m) => ({ m, count: familyWeek.filter((s) => s.uid === m.uid && s.status === 'done' && s.date <= week[6]).length }))
+    .sort((a, b) => b.count - a.count);
+  if (members.length < 2) return null;
+  return (
+    <button className="card team-mini" onClick={onOpen} aria-label="가족 팀 순위 보기">
+      <div className="card-head">
+        <h2>가족 팀 이번 주</h2>
+        <IconChevron />
+      </div>
+      <ul>
+        {team.slice(0, 4).map(({ m, count }) => (
+          <li key={m.uid}>
+            <Avatar name={m.name} color={m.color} photo={m.photo} size={28} />
+            <span className="tm-name">{m.name}</span>
+            <span className="mcard-bar tm-bar" aria-hidden="true">
+              <span style={{ width: `${Math.min(100, (count / Math.max(1, m.weeklyGoal ?? DEFAULT_WEEKLY_GOAL)) * 100)}%` }} />
+            </span>
+            <span className="tm-count num">
+              {count}/{m.weeklyGoal ?? DEFAULT_WEEKLY_GOAL}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </button>
+  );
+}
+
+/** 홈: 인사 · 오늘의 운동 · 새 소식 · 이번 주 목표 · 다가오는 운동 · 가족 팀 */
+export function Home({ onPlay, goTab }: { onPlay: (videoId: string, sessionId?: string) => void; goTab: (t: 'schedule' | 'team') => void }) {
+  const store = useStore();
+  const today = todayStr();
+  const [adding, setAdding] = useState(false);
+  return (
+    <div className="screen home">
+      <header className="home-head">
+        <p className="eyebrow">TODAY</p>
+        <h1>{store.me.name}님, 오늘도 움직여 볼까요?</h1>
+        <p className="greet">{longKo(today)}</p>
+      </header>
+      <InstallTip />
+      <TodayHero onPlay={onPlay} onAdd={() => setAdding(true)} />
+      <NewsSection onAll={() => goTab('team')} />
+      <WeekGoalCard />
+      <UpcomingCard onOpen={() => goTab('schedule')} />
+      <TeamMini onOpen={() => goTab('team')} />
+      {adding && <AddSession date={today} onClose={() => setAdding(false)} />}
+    </div>
   );
 }

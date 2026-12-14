@@ -223,8 +223,20 @@ export function timeKo(t: string): string {
  * 시작 시간 고르기. 값은 "HH:00" 또는 ''(시간 없음).
  * 예전에 저장된 다른 시각(예: 07:30)은 지우지 않고 '지금 시간'으로 함께 보여 준다.
  */
-export function HourPicker({ value, onChange, label = '시작 시간(선택)' }: { value: string; onChange: (v: string) => void; label?: string }) {
+export function HourPicker({
+  value,
+  onChange,
+  label = '시작 시간(선택)',
+  family
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  label?: string;
+  /** 같은 날 다른 가족 예약('HH:00' → 사람들). 있으면 시간 버튼에 얼굴로 보여 준다 */
+  family?: Map<string, { uid: string; name: string; color: string; photo?: string | null; title: string }[]>;
+}) {
   const custom = value && !SLOT_HOURS.some((h) => hhmm(h) === value) ? value : null;
+  const here = value ? family?.get(`${value.slice(0, 2)}:00`) ?? [] : [];
   return (
     <div className="field">
       <span id="hour-picker-label">{label}</span>
@@ -240,14 +252,38 @@ export function HourPicker({ value, onChange, label = '시작 시간(선택)' }:
         )}
         {SLOT_HOURS.map((h) => {
           const v = hhmm(h);
+          const who = family?.get(v) ?? [];
           return (
-            <button key={h} type="button" role="radio" aria-checked={value === v} aria-label={hourKo(h)} className={`hour-btn ${value === v ? 'on' : ''}`} onClick={() => onChange(v)}>
+            <button
+              key={h}
+              type="button"
+              role="radio"
+              aria-checked={value === v}
+              aria-label={`${hourKo(h)}${who.length ? `, ${who.map((w) => w.name).join(', ')} 예약` : ''}`}
+              className={`hour-btn ${value === v ? 'on' : ''} ${who.length ? 'taken' : ''}`}
+              onClick={() => onChange(v)}
+            >
               <span className="num">{v}</span>
               <small>{hourKo(h)}</small>
+              {who.length > 0 && (
+                <span className="hour-who" aria-hidden="true">
+                  {who.slice(0, 3).map((w, i) => (
+                    <Avatar key={w.uid + i} name={w.name} color={w.color} photo={w.photo} size={18} />
+                  ))}
+                  {who.length > 3 ? <span className="more">+{who.length - 3}</span> : null}
+                </span>
+              )}
             </button>
           );
         })}
       </div>
+      <p className="hour-note" aria-live="polite">
+        {here.length > 0
+          ? `${hourKo(Number(value.slice(0, 2)))}에 ${here.map((w) => `${w.name}님(${w.title})`).join(', ')}도 예약했어요. 함께 예약할 수 있어요.`
+          : family && family.size > 0
+            ? '얼굴이 보이는 시간은 다른 가족이 예약한 시간이에요.'
+            : ''}
+      </p>
     </div>
   );
 }
