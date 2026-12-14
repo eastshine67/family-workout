@@ -1,127 +1,30 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { IconCheck, IconMore, IconPlay, IconPlus } from '../components/Icons';
-import { Sheet, TypeBadge, TypePicker, useToast } from '../components/ui';
-import { addDays, dayNum, longKo, todayStr, weekStart, weekdayKo, parseDateStr } from '../lib/date';
-import { useMySessions, useStore, useMyColor } from '../lib/store/context';
+import { useState } from 'react';
+import { IconCheck, IconMore, IconPlay } from '../components/Icons';
+import { HourPicker, Sheet, TypeBadge, TypePicker, useToast } from '../components/ui';
+import { useStore, useMyColor } from '../lib/store/context';
 import { TYPE_META, type Session, type WorkoutType } from '../lib/types';
-import { getVideo, useVideos } from '../lib/videos/library';
-import { AddSession } from './AddSession';
+import { getVideo } from '../lib/videos/library';
 
 const STATUS_LABEL: Record<Session['status'], string> = { planned: '예약됨', done: '완료', skipped: '건너뜀' };
 
 /** 그날 운동들의 유형이 하나로 모이면 '유산소 데이'처럼 표시 */
-function dayType(items: Session[]): WorkoutType | null {
+export function dayType(items: Session[]): WorkoutType | null {
   const types = [...new Set(items.filter((s) => s.status !== 'skipped' && s.type).map((s) => s.type!))];
   return types.length === 1 ? types[0] : null;
 }
 
-export function Schedule({ onPlay }: { onPlay: (videoId: string, sessionId?: string) => void }) {
-  const myColor = useMyColor();
-  const mine = useMySessions();
-  useVideos();
-  const today = todayStr();
-  const [selected, setSelected] = useState(today);
-  const [adding, setAdding] = useState(false);
-  const [menuFor, setMenuFor] = useState<Session | null>(null);
-  const stripRef = useRef<HTMLOListElement>(null);
-
-  // 지난주 월요일부터 4주
-  const start = addDays(weekStart(today), -7);
-  const days = Array.from({ length: 28 }, (_, i) => addDays(start, i));
-
-  useEffect(() => {
-    const el = stripRef.current?.querySelector<HTMLElement>('[data-today="1"]');
-    el?.scrollIntoView({ inline: 'center', block: 'nearest' });
-  }, []);
-
-  const byDate = useMemo(() => {
-    const m = new Map<string, Session[]>();
-    for (const s of mine) {
-      const arr = m.get(s.date) ?? [];
-      arr.push(s);
-      m.set(s.date, arr);
-    }
-    return m;
-  }, [mine]);
-
-  const list = (byDate.get(selected) ?? []).slice().sort((a, b) => {
-    const ta = a.plannedTime ?? '99:99';
-    const tb = b.plannedTime ?? '99:99';
-    return ta === tb ? a.createdAt - b.createdAt : ta.localeCompare(tb);
-  });
-  const dt = dayType(list);
-  const month = parseDateStr(selected).getMonth() + 1;
-
-  return (
-    <div className="screen schedule">
-      <header className="screen-head">
-        <h1>스케줄</h1>
-        <span className="month-label">{month}월</span>
-      </header>
-
-      <ol className="date-scroller" ref={stripRef} aria-label="날짜 선택">
-        {days.map((d) => {
-          const items = byDate.get(d) ?? [];
-          const done = items.filter((s) => s.status === 'done');
-          const t = dayType(items);
-          const planned = items.some((s) => s.status === 'planned');
-          return (
-            <li key={d}>
-              <button
-                className={`dchip ${d === selected ? 'sel' : ''} ${d === today ? 'is-today' : ''}`}
-                data-today={d === today ? '1' : undefined}
-                aria-current={d === selected ? 'date' : undefined}
-                aria-label={`${longKo(d)}${done.length ? ', 운동함' : planned ? ', 예약 있음' : ''}`}
-                onClick={() => setSelected(d)}
-              >
-                <span className="wd">{d === today ? '오늘' : weekdayKo(d)}</span>
-                <span className="dn num">{dayNum(d)}</span>
-                <span
-                  className={`mark ${done.length ? 'done' : planned ? 'plan' : ''}`}
-                  style={
-                    done.length
-                      ? { background: t ? TYPE_META[t].color : myColor }
-                      : planned
-                        ? { borderColor: t ? TYPE_META[t].color : myColor }
-                        : undefined
-                  }
-                />
-              </button>
-            </li>
-          );
-        })}
-      </ol>
-
-      <div className="day-head">
-        <h2>{selected === today ? `오늘, ${longKo(selected)}` : longKo(selected)}</h2>
-        {dt && (
-          <span className="day-type" style={{ ['--type' as string]: TYPE_META[dt].color }}>
-            {TYPE_META[dt].day}
-          </span>
-        )}
-      </div>
-
-      <section className="classes" aria-label="예약한 운동">
-        {list.length === 0 ? (
-          <div className="empty">
-            <p>{selected < today ? '이날은 기록이 없어요.' : '아직 예약한 운동이 없어요.'}</p>
-          </div>
-        ) : (
-          list.map((s) => <ClassCard key={s.id} s={s} onPlay={onPlay} onMore={() => setMenuFor(s)} />)
-        )}
-      </section>
-
-      <button className="btn primary block" onClick={() => setAdding(true)}>
-        <IconPlus /> {selected < today ? '지난 운동 기록하기' : '운동 예약'}
-      </button>
-
-      {adding && <AddSession date={selected} onClose={() => setAdding(false)} />}
-      {menuFor && <SessionMenu s={menuFor} onClose={() => setMenuFor(null)} />}
-    </div>
-  );
-}
-
-function ClassCard({ s, onPlay, onMore }: { s: Session; onPlay: (v: string, sid?: string) => void; onMore: () => void }) {
+export function ClassCard({
+  s,
+  onPlay,
+  onMore,
+  hideTime = false
+}: {
+  s: Session;
+  onPlay: (v: string, sid?: string) => void;
+  onMore: () => void;
+  /** 시간대 슬롯 안에서는 시간 칸을 빼고 보여 준다 */
+  hideTime?: boolean;
+}) {
   const store = useStore();
   const myColor = useMyColor();
   const toast = useToast();
@@ -136,16 +39,19 @@ function ClassCard({ s, onPlay, onMore }: { s: Session; onPlay: (v: string, sid?
   }
 
   return (
-    <article className={`class-card ${s.status}`} style={{ ['--type' as string]: color }}>
-      <div className="cc-time">
-        <span className="num">{s.plannedTime ?? '자유'}</span>
-        {s.durationMin ? <span className="cc-dur">{s.durationMin}분</span> : null}
-      </div>
+    <article className={`class-card ${s.status} ${hideTime ? 'in-slot' : ''}`} style={{ ['--type' as string]: color }}>
+      {!hideTime && (
+        <div className="cc-time">
+          <span className="num">{s.plannedTime ?? '자유'}</span>
+          {s.durationMin ? <span className="cc-dur">{s.durationMin}분</span> : null}
+        </div>
+      )}
       <div className="cc-body">
         <div className="cc-tags">
           <TypeBadge type={s.type} size="sm" />
           <span className={`status-pill ${s.status}`}>{STATUS_LABEL[s.status]}</span>
           {s.videoId && !video && <span className="status-pill warn">영상 없음</span>}
+          {hideTime && s.durationMin ? <span className="cc-dur-inline">{s.durationMin}분</span> : null}
         </div>
         <h3 className="cc-title">{s.title}</h3>
         {s.note ? <p className="cc-note">{s.note}</p> : null}
@@ -167,7 +73,7 @@ function ClassCard({ s, onPlay, onMore }: { s: Session; onPlay: (v: string, sid?
   );
 }
 
-function SessionMenu({ s, onClose }: { s: Session; onClose: () => void }) {
+export function SessionMenu({ s, onClose }: { s: Session; onClose: () => void }) {
   const store = useStore();
   const toast = useToast();
   const [note, setNote] = useState(s.note ?? '');
@@ -180,12 +86,7 @@ function SessionMenu({ s, onClose }: { s: Session; onClose: () => void }) {
         <span>운동 유형</span>
         <TypePicker value={type} onChange={setType} />
       </div>
-      <div className="field-row">
-        <label className="field grow">
-          <span>시작 시각</span>
-          <input type="time" value={time} onChange={(e) => setTime(e.target.value)} />
-        </label>
-      </div>
+      <HourPicker value={time} onChange={setTime} label="시작 시간" />
       <label className="field">
         <span>메모</span>
         <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={80} placeholder="예: 덤벨 5kg" />

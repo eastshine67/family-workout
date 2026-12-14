@@ -1,21 +1,33 @@
 import { useMemo, useState } from 'react';
-import { Sheet, TypeBadge, TypePicker, useToast } from '../components/ui';
+import { HourPicker, Sheet, TypeBadge, TypePicker, useToast } from '../components/ui';
 import { longKo, todayStr } from '../lib/date';
 import { useStore } from '../lib/store/context';
 import { TYPE_META, WORKOUT_TYPES, type WorkoutType } from '../lib/types';
 import { durationMin, useVideos } from '../lib/videos/library';
 
-export function AddSession({ date, onClose }: { date: string; onClose: () => void }) {
+export function AddSession({
+  date,
+  onClose,
+  initialTime = '',
+  initialVideoId = null
+}: {
+  date: string;
+  onClose: () => void;
+  /** 시간대 슬롯에서 열면 그 시간("HH:00")이 미리 골라진다 */
+  initialTime?: string;
+  /** AT-HOME의 '클래스 예약'에서 열면 그 영상이 미리 골라진다 */
+  initialVideoId?: string | null;
+}) {
   const store = useStore();
   const toast = useToast();
   const videos = useVideos();
   const [kind, setKind] = useState<'video' | 'custom'>(videos.length ? 'video' : 'custom');
   const [filter, setFilter] = useState<WorkoutType | 'all'>('all');
-  const [videoId, setVideoId] = useState<string | null>(null);
+  const [videoId, setVideoId] = useState<string | null>(initialVideoId);
   const [title, setTitle] = useState('');
   const [type, setType] = useState<WorkoutType | null>(null);
   const [minutes, setMinutes] = useState('');
-  const [time, setTime] = useState('');
+  const [time, setTime] = useState(initialTime);
   const [note, setNote] = useState('');
   const isPast = date < todayStr();
   const canBeDone = date <= todayStr();
@@ -45,7 +57,7 @@ export function AddSession({ date, onClose }: { date: string; onClose: () => voi
   }
 
   return (
-    <Sheet title={`${longKo(date)} ${isPast ? '운동 기록' : '운동 예약'}`} onClose={onClose}>
+    <Sheet title={`${longKo(date)} ${isPast ? '운동 기록' : '클래스 예약'}`} onClose={onClose}>
       <div className="seg" role="tablist" aria-label="운동 종류">
         <button role="tab" aria-selected={kind === 'video'} className={kind === 'video' ? 'on' : ''} onClick={() => setKind('video')}>
           가이드 영상
@@ -93,7 +105,7 @@ export function AddSession({ date, onClose }: { date: string; onClose: () => voi
             </ul>
           </>
         ) : (
-          <p className="hint">아직 가져온 영상이 없어요. 영상 탭에서 먼저 가져오거나, 직접 입력으로 예약하세요.</p>
+          <p className="hint">아직 영상이 없어요. AT-HOME 탭에서 먼저 영상을 추가하거나, 직접 입력으로 예약하세요.</p>
         )
       ) : (
         <>
@@ -114,12 +126,7 @@ export function AddSession({ date, onClose }: { date: string; onClose: () => voi
         </>
       )}
 
-      <div className="field-row">
-        <label className="field grow">
-          <span>시작 시각(선택)</span>
-          <input type="time" value={time} onChange={(e) => setTime(e.target.value)} />
-        </label>
-      </div>
+      <HourPicker value={time} onChange={setTime} />
 
       <label className="field">
         <span>메모(선택)</span>

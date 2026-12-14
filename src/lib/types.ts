@@ -3,13 +3,13 @@ export type SessionStatus = 'planned' | 'done' | 'skipped';
 /** 운동 유형: 유산소·근력·하이브리드·회복 4분류 */
 export type WorkoutType = 'cardio' | 'strength' | 'hybrid' | 'recovery';
 
-export const WORKOUT_TYPES: WorkoutType[] = ['cardio', 'strength', 'hybrid', 'recovery'];
+export const WORKOUT_TYPES: WorkoutType[] = ['strength', 'cardio', 'hybrid', 'recovery'];
 
-export const TYPE_META: Record<WorkoutType, { label: string; day: string; color: string }> = {
-  cardio: { label: '유산소', day: '유산소 데이', color: '#F15BB5' },
-  strength: { label: '근력', day: '근력 데이', color: '#00BBF9' },
-  hybrid: { label: '하이브리드', day: '하이브리드 데이', color: '#9B5DE5' },
-  recovery: { label: '회복', day: '회복 데이', color: '#FEE440' }
+export const TYPE_META: Record<WorkoutType, { label: string; en: string; day: string; color: string }> = {
+  strength: { label: '근력', en: 'RESISTANCE', day: '근력 데이', color: '#4EAD8D' },
+  cardio: { label: '유산소', en: 'CARDIO', day: '유산소 데이', color: '#3661E2' },
+  hybrid: { label: '하이브리드', en: 'HYBRID', day: '하이브리드 데이', color: '#4A5467' },
+  recovery: { label: '회복', en: 'RECOVERY', day: '회복 데이', color: '#E0892B' }
 };
 
 export interface Session {
@@ -50,14 +50,14 @@ export interface ProfilePatch {
 
 export const DEFAULT_WEEKLY_GOAL = 3;
 
-/** 가족 개인 색: 첨부 팔레트(블루·핑크·퍼플·옐로) + 주 색상 민트, 6명째부터 아쿠아 */
+/** 가족 개인 색(디자인 캡처 팔레트 기준): 초록·파랑·주황·로즈·바이올렛, 6명째부터 회색 */
 export const MEMBER_COLORS = [
-  '#00BBF9', // 블루
-  '#F15BB5', // 핑크
-  '#9B5DE5', // 퍼플
-  '#FEE440', // 옐로
-  '#00C595', // 민트(주 색상)
-  '#00F5D4' // 아쿠아(6명째부터)
+  '#4EAD8D', // 초록
+  '#3661E2', // 파랑
+  '#E0892B', // 주황
+  '#D4537E', // 로즈
+  '#7B61D9', // 바이올렛
+  '#4A5467' // 회색(6명째부터)
 ];
 const MAIN_MEMBER_COLORS = 5;
 
@@ -103,7 +103,7 @@ const contrast = (a: string, b: string) => {
   const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m);
   return (x + 0.05) / (y + 0.05);
 };
-const DARK_TEXT = '#191A1C';
+const DARK_TEXT = '#1A1F27';
 
 function lighten(hex: string, p: number): string {
   const h = hex.replace('#', '');

@@ -90,11 +90,12 @@ export const IconMore = (p: SVGProps<SVGSVGElement>) => (
     <circle cx="19" cy="12" r="1.4" fill="currentColor" stroke="none" />
   </svg>
 );
-export const IconChevron = (p: SVGProps<SVGSVGElement> & { dir?: 'left' | 'right' }) => {
+const CHEVRON = { left: 'M15 5l-7 7 7 7', right: 'M9 5l7 7-7 7', down: 'M5 9l7 7 7-7' } as const;
+export const IconChevron = (p: SVGProps<SVGSVGElement> & { dir?: keyof typeof CHEVRON }) => {
   const { dir = 'right', ...rest } = p;
   return (
     <svg {...base(rest)}>
-      <path d={dir === 'left' ? 'M15 5l-7 7 7 7' : 'M9 5l7 7-7 7'} />
+      <path d={CHEVRON[dir]} />
     </svg>
   );
 };
@@ -112,5 +113,24 @@ export const IconShare = (p: SVGProps<SVGSVGElement>) => (
   <svg {...base(p)}>
     <path d="M12 3.5v11M8 7.5l4-4 4 4" />
     <path d="M6.5 11H5.5a1.5 1.5 0 0 0-1.5 1.5v6A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5v-6a1.5 1.5 0 0 0-1.5-1.5h-1" />
+  </svg>
+);
+export const IconCalendarClock = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base(p)}>
+    <path d="M20 11V7a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h5M4 10h16M8 3v4M16 3v4" />
+    <circle cx="17" cy="17" r="4" />
+    <path d="M17 15.5V17l1 1" />
+  </svg>
+);
+export const IconPlayCircle = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base(p)}>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M10 8.5v7l5.5-3.5z" />
+  </svg>
+);
+export const IconAward = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base(p)}>
+    <circle cx="12" cy="9" r="6" />
+    <path d="M8.5 14L7 21l5-3 5 3-1.5-7" />
   </svg>
 );

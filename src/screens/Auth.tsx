@@ -36,10 +36,27 @@ function authMessage(e: unknown): string {
 function Mark() {
   return (
     <div className="gate-mark" aria-hidden="true">
-      <span style={{ background: MEMBER_COLORS[0] }} />
-      <span style={{ background: MEMBER_COLORS[1] }} />
-      <span style={{ background: MEMBER_COLORS[2] }} />
-      <span style={{ background: MEMBER_COLORS[3] }} />
+      <svg viewBox="0 0 48 48" width="48" height="48">
+        <circle cx="24" cy="24" r="17" fill="none" stroke="currentColor" strokeWidth="4" />
+        <path d="M16.5 24.5l5 5 10-10.5" fill="none" stroke="currentColor" strokeWidth="4.2" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    </div>
+  );
+}
+
+/** 초록 윗부분(마크·제목·설명) + 흰 아랫부분(입력)으로 된 카드 */
+function GateCard({ title, sub, top, children, busy }: { title: string; sub?: string; top?: React.ReactNode; children?: React.ReactNode; busy?: boolean }) {
+  return (
+    <div className={`gate ${busy ? 'splash' : ''}`} aria-busy={busy || undefined}>
+      <div className="gate-card">
+        <div className="gate-top">
+          <Mark />
+          <h1>{title}</h1>
+          {sub && <p className="gate-sub">{sub}</p>}
+          {top}
+        </div>
+        {children && <div className="gate-body">{children}</div>}
+      </div>
     </div>
   );
 }
@@ -48,20 +65,22 @@ function Mark() {
 export function AuthScreen({ cloud, onBusy }: { cloud: Cloud; onBusy: (b: boolean) => void }) {
   const [tab, setTab] = useState<'login' | 'signup'>('login');
   return (
-    <div className="gate">
-      <Mark />
-      <h1>{APP_NAME}</h1>
-      <p className="gate-sub">{tab === 'login' ? '가입한 이메일과 비밀번호로 로그인하세요.' : '가족 초대 코드가 있어야 가입할 수 있어요.'}</p>
-      <div className="seg auth-tabs" role="tablist" aria-label="로그인 또는 가입">
-        <button role="tab" aria-selected={tab === 'login'} className={tab === 'login' ? 'on' : ''} onClick={() => setTab('login')}>
-          로그인
-        </button>
-        <button role="tab" aria-selected={tab === 'signup'} className={tab === 'signup' ? 'on' : ''} onClick={() => setTab('signup')}>
-          가입하기
-        </button>
-      </div>
+    <GateCard
+      title={APP_NAME}
+      sub={tab === 'login' ? '가족 계정으로 로그인해 오늘의 운동을 예약하고 시청하세요.' : '가족 초대 코드가 있어야 가입할 수 있어요.'}
+      top={
+        <div className="seg auth-tabs" role="tablist" aria-label="로그인 또는 가입">
+          <button role="tab" aria-selected={tab === 'login'} className={tab === 'login' ? 'on' : ''} onClick={() => setTab('login')}>
+            로그인
+          </button>
+          <button role="tab" aria-selected={tab === 'signup'} className={tab === 'signup' ? 'on' : ''} onClick={() => setTab('signup')}>
+            가입하기
+          </button>
+        </div>
+      }
+    >
       {tab === 'login' ? <LoginForm cloud={cloud} /> : <SignUpForm cloud={cloud} onBusy={onBusy} />}
-    </div>
+    </GateCard>
   );
 }
 
@@ -209,10 +228,7 @@ export function ProfileSetup({
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   return (
-    <div className="gate">
-      <Mark />
-      <h1>반가워요</h1>
-      <p className="gate-sub">{sub}</p>
+    <GateCard title="반가워요" sub={sub}>
       <form
         className="gate-form"
         onSubmit={async (e) => {
@@ -241,7 +257,7 @@ export function ProfileSetup({
           {busy ? '저장하는 중…' : '시작하기'}
         </button>
       </form>
-    </div>
+    </GateCard>
   );
 }
 
@@ -263,10 +279,10 @@ export function JoinFamily({
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   return (
-    <div className="gate">
-      <Mark />
-      <h1>가족 초대 코드를 입력해 주세요</h1>
-      <p className="gate-sub">{email} 계정은 아직 가족으로 등록되지 않았어요. 가족 관리자에게 받은 코드를 입력하면 바로 함께 쓸 수 있어요.</p>
+    <GateCard
+      title="가족 초대 코드를 입력해 주세요"
+      sub={`${email} 계정은 아직 가족으로 등록되지 않았어요. 가족 관리자에게 받은 코드를 입력하면 바로 함께 쓸 수 있어요.`}
+    >
       <form
         className="gate-form"
         onSubmit={async (e) => {
@@ -302,14 +318,12 @@ export function JoinFamily({
           다른 계정으로 로그인
         </button>
       </form>
-    </div>
+    </GateCard>
   );
 }
 
 export function Splash() {
   return (
-    <div className="gate splash" aria-busy="true">
-      <Mark />
-    </div>
+    <GateCard title={APP_NAME} busy />
   );
 }

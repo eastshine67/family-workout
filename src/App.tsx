@@ -1,6 +1,6 @@
 import type { User } from 'firebase/auth';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react';
-import { IconCalendar, IconFamily, IconGear, IconHome, IconStats, IconVideo } from './components/Icons';
+import { IconCalendarClock, IconChevron, IconPlayCircle, IconTrophy } from './components/Icons';
 import { Avatar, ToastProvider } from './components/ui';
 import { getFirebaseConfig, isDemoBuild, type FirebaseWebConfig } from './lib/config';
 import {
@@ -20,12 +20,10 @@ import { createLocalStore, getLocalProfile, saveLocalProfile, seedDemo } from '.
 import { type Member } from './lib/types';
 import { attachRemote } from './lib/videos/library';
 import { APP_NAME, AuthScreen, JoinFamily, ProfileSetup, Splash } from './screens/Auth';
-import { Family } from './screens/Family';
+import { Book } from './screens/Book';
 import { Player } from './screens/Player';
 import { Settings } from './screens/Settings';
-import { Stats } from './screens/Stats';
-import { Home } from './screens/Home';
-import { Schedule } from './screens/Schedule';
+import { Track } from './screens/Track';
 import { Videos } from './screens/Videos';
 
 export default function App() {
@@ -116,14 +114,12 @@ function CloudUser({ cloud, user }: { cloud: Cloud; user: User }) {
 }
 
 /* ---------- 공통 화면 틀 ---------- */
-type Tab = 'home' | 'schedule' | 'videos' | 'team' | 'records';
+type Tab = 'book' | 'athome' | 'track';
 
-const TABS: { id: Tab; label: string; Icon: typeof IconHome }[] = [
-  { id: 'home', label: '홈', Icon: IconHome },
-  { id: 'schedule', label: '스케줄', Icon: IconCalendar },
-  { id: 'videos', label: '영상', Icon: IconVideo },
-  { id: 'team', label: '가족 팀', Icon: IconFamily },
-  { id: 'records', label: '기록', Icon: IconStats }
+const TABS: { id: Tab; label: string; Icon: typeof IconTrophy }[] = [
+  { id: 'book', label: '클래스 예약', Icon: IconCalendarClock },
+  { id: 'athome', label: 'AT-HOME', Icon: IconPlayCircle },
+  { id: 'track', label: 'TRACK', Icon: IconTrophy }
 ];
 
 const EMPTY_SOCIAL = { reactions: [], comments: [] };
@@ -131,7 +127,7 @@ const EMPTY_SOCIAL = { reactions: [], comments: [] };
 function Shell() {
   const store = useStore();
   const myColor = useMyColor();
-  const [tab, setTab] = useState<Tab>('home');
+  const [tab, setTab] = useState<Tab>('book');
   const [player, setPlayer] = useState<{ videoId: string; sessionId?: string } | null>(null);
   const [settings, setSettings] = useState(false);
   const openPlayer = useCallback((videoId: string, sessionId?: string) => setPlayer({ videoId, sessionId }), []);
@@ -163,25 +159,25 @@ function Shell() {
 
   return (
     <div className="app" style={{ ['--member' as string]: myColor }}>
-      <header className="topbar">
+      <header className="topbar appbar">
         <span className="brand">
-          <Avatar name={store.me.name} color={myColor} photo={store.me.photo} size={32} />
-          {APP_NAME}
+          <span className="brand-name">{APP_NAME}</span>
+          <span className="brand-sub">가족 전용 클래스 예약 &amp; At-Home 가이드</span>
         </span>
-        <button className="icon-btn" aria-label="설정" onClick={() => setSettings(true)}>
-          <IconGear />
+        <button className="profile-pill" aria-label={`${store.me.name} 프로필과 설정`} onClick={() => setSettings(true)}>
+          <Avatar name={store.me.name} color={myColor} photo={store.me.photo} size={32} />
+          <span className="pp-name">{store.me.name}</span>
+          <IconChevron dir="down" />
         </button>
       </header>
 
       <main className="main">
+        {tab === 'book' && <Book onPlay={openPlayer} onOpenTrack={() => setTab('track')} />}
+        {tab === 'athome' && <Videos onPlay={openPlayer} />}
+        {tab === 'track' && <Track onOpenSettings={() => setSettings(true)} />}
         {isDemoBuild && (
-          <p className="demo-note demo-top">미리보기 버전이에요. 여기서 입력한 내용은 이 화면에만 잠시 저장돼요.</p>
+          <p className="demo-note demo-bottom">미리보기 버전이에요. 여기서 입력한 내용은 이 화면에만 잠시 저장돼요.</p>
         )}
-        {tab === 'home' && <Home onPlay={openPlayer} goTab={setTab} />}
-        {tab === 'schedule' && <Schedule onPlay={openPlayer} />}
-        {tab === 'videos' && <Videos onPlay={openPlayer} />}
-        {tab === 'team' && <Family onOpenSettings={() => setSettings(true)} />}
-        {tab === 'records' && <Stats />}
       </main>
 
       <nav className="tabbar" aria-label="화면">
@@ -190,12 +186,12 @@ function Shell() {
             key={id}
             className={tab === id ? 'on' : ''}
             aria-current={tab === id ? 'page' : undefined}
-            aria-label={id === 'team' && unread.length ? `${label}, 새 소식 ${unread.length}개` : undefined}
+            aria-label={id === 'track' && unread.length ? `${label}, 새 소식 ${unread.length}개` : undefined}
             onClick={() => setTab(id)}
           >
             <span className="tab-icon">
               <Icon />
-              {id === 'team' && unread.length > 0 && <span className="tab-dot" aria-hidden="true" />}
+              {id === 'track' && unread.length > 0 && <span className="tab-dot" aria-hidden="true" />}
             </span>
             <span>{label}</span>
           </button>

@@ -199,3 +199,55 @@ export function isStandalone(): boolean {
 export function isIOS(): boolean {
   return /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 }
+
+// ---------- 시작 시간: 오전 8시 ~ 오후 10시, 1시간 단위 ----------
+
+export const SLOT_HOURS = Array.from({ length: 15 }, (_, i) => i + 8);
+
+export const hhmm = (h: number) => `${String(h).padStart(2, '0')}:00`;
+
+/** 8 → "오전 8시", 12 → "오후 12시", 22 → "오후 10시" */
+export function hourKo(h: number): string {
+  if (h < 12) return `오전 ${h}시`;
+  if (h === 12) return '오후 12시';
+  return `오후 ${h - 12}시`;
+}
+
+/** "07:30" → "오전 7시 30분" */
+export function timeKo(t: string): string {
+  const [h, m] = t.split(':').map(Number);
+  return `${hourKo(h)}${m ? ` ${m}분` : ''}`;
+}
+
+/**
+ * 시작 시간 고르기. 값은 "HH:00" 또는 ''(시간 없음).
+ * 예전에 저장된 다른 시각(예: 07:30)은 지우지 않고 '지금 시간'으로 함께 보여 준다.
+ */
+export function HourPicker({ value, onChange, label = '시작 시간(선택)' }: { value: string; onChange: (v: string) => void; label?: string }) {
+  const custom = value && !SLOT_HOURS.some((h) => hhmm(h) === value) ? value : null;
+  return (
+    <div className="field">
+      <span id="hour-picker-label">{label}</span>
+      <div className="hour-grid" role="radiogroup" aria-labelledby="hour-picker-label">
+        <button type="button" role="radio" aria-checked={!value} className={`hour-btn none ${!value ? 'on' : ''}`} onClick={() => onChange('')}>
+          시간 없음
+        </button>
+        {custom && (
+          <button type="button" role="radio" aria-checked className="hour-btn on">
+            <span className="num">{custom}</span>
+            <small>기존 시간</small>
+          </button>
+        )}
+        {SLOT_HOURS.map((h) => {
+          const v = hhmm(h);
+          return (
+            <button key={h} type="button" role="radio" aria-checked={value === v} aria-label={hourKo(h)} className={`hour-btn ${value === v ? 'on' : ''}`} onClick={() => onChange(v)}>
+              <span className="num">{v}</span>
+              <small>{hourKo(h)}</small>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}

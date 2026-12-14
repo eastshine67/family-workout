@@ -20,8 +20,8 @@ export default defineConfig({
         scope: './',
         display: 'standalone',
         orientation: 'portrait',
-        background_color: '#F4F5F7',
-        theme_color: '#191A1C',
+        background_color: '#F5F6F8',
+        theme_color: '#3B836B',
         icons: [
           { src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png' },
           { src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png' },
@@ -29,7 +29,15 @@ export default defineConfig({
         ]
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,png,svg,woff2}'],
+        globPatterns: ['**/*.{js,css,html,png,svg}'],
+        // Noto Sans KR은 124개 조각(3.7MB)이라 설치 때 다 받지 않고, 화면에 필요한 조각만 받아 기기에 저장
+        runtimeCaching: [
+          {
+            urlPattern: ({ url }) => url.pathname.endsWith('.woff2'),
+            handler: 'CacheFirst',
+            options: { cacheName: 'fonts', expiration: { maxEntries: 200, maxAgeSeconds: 60 * 60 * 24 * 365 } }
+          }
+        ],
         navigateFallback: 'index.html',
         cleanupOutdatedCaches: true
       }

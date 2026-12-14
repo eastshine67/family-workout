@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
-import { IconChevron } from '../components/Icons';
+import { IconAward, IconChevron } from '../components/Icons';
 import { ReactionBar, SessionSheet, memberOf } from '../components/Social';
-import { Avatar, GoalBar, TypeBadge } from '../components/ui';
+import { Avatar, TypeBadge } from '../components/ui';
 import { addDays, dayNum, shortKo, todayStr, weekDays, weekStart, weekdayKo } from '../lib/date';
 import { getSeen, markSeen } from '../lib/social';
 import { useMembers, useSessionsFrom, useSocial, useStore } from '../lib/store/context';
@@ -81,8 +81,8 @@ export function Family({ onOpenSettings }: { onOpenSettings: () => void }) {
 
   return (
     <div className="screen family">
-      <header className="screen-head">
-        <h1>가족 팀</h1>
+      <header className="screen-head sub-head">
+        <h2>가족별 목표 달성</h2>
         <div className="week-nav">
           <button className="icon-btn" aria-label="이전 주" onClick={() => setWs(addDays(ws, -7))}>
             <IconChevron dir="left" />
@@ -117,31 +117,38 @@ export function Family({ onOpenSettings }: { onOpenSettings: () => void }) {
         </div>
       </section>
 
-      <ol className="leaderboard" aria-label="이번 주 순위">
+      <ol className="leaderboard member-cards" aria-label="이번 주 순위">
         {rows.map((r, i) => (
-          <li key={r.m.uid} className={r.m.uid === store.me.uid ? 'me' : ''}>
-            <span className="lb-rank num">{i + 1}</span>
-            <Avatar name={r.m.name} color={r.m.color} photo={r.m.photo} size={36} />
-            <span className="lb-main">
-              <span className="lb-name">
-                {r.m.name}
-                {r.m.uid === store.me.uid ? <span className="lb-me">나</span> : null}
-                {r.hit ? <span className="lb-hit">목표 달성</span> : null}
+          <li key={r.m.uid} className={`mcard ${r.m.uid === store.me.uid ? 'me' : ''}`}>
+            <div className="mcard-top">
+              <Avatar name={r.m.name} color={r.m.color} photo={r.m.photo} size={56} />
+              <span className="lb-main">
+                <span className="lb-name">
+                  {r.m.name}
+                  {r.m.uid === store.me.uid ? <span className="lb-me">나</span> : null}
+                  {r.hit ? <span className="lb-hit">목표 달성</span> : null}
+                </span>
+                <span className="lb-sub">
+                  <span className="num">{i + 1}</span>위, {r.minutes}분 운동
+                </span>
               </span>
-              <GoalBar done={r.count} goal={r.goal} color={r.m.color} />
-            </span>
-            <span className="lb-figs">
-              <span className="num lb-count">{r.count}회</span>
-              <span className="lb-min">{r.minutes}분</span>
-            </span>
+              <span className="lb-figs">
+                <span className="num lb-count">{r.count}</span>
+                <span className="lb-of">/ {r.goal}회</span>
+              </span>
+            </div>
+            <div className="mcard-bar" role="progressbar" aria-label={`${r.m.name} 주간 목표`} aria-valuemin={0} aria-valuemax={r.goal} aria-valuenow={Math.min(r.count, r.goal)}>
+              <span style={{ width: `${Math.min(100, (r.count / Math.max(1, r.goal)) * 100)}%` }} />
+            </div>
           </li>
         ))}
       </ol>
 
       {social && (
-        <section className="feed" aria-label="가족 운동 소식">
+        <section className="feed" aria-label="최근 완료된 클래스 기록">
           <h2>
-            가족 운동 소식 <span className="feed-range">{isThisWeek ? '최근 7일' : `${shortKo(ws)} – ${shortKo(weekEnd)}`}</span>
+            <IconAward className="feed-ico" />
+            최근 완료된 클래스 기록 <span className="feed-range">{isThisWeek ? '최근 7일' : `${shortKo(ws)} – ${shortKo(weekEnd)}`}</span>
           </h2>
           {feed.length === 0 ? (
             <p className="hint">{isThisWeek ? '최근 7일 동안 완료한 운동이 아직 없어요.' : '이 주에 완료한 운동이 없어요.'}</p>

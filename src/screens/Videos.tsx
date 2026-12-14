@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { IconClose, IconDownload, IconMore, IconPlay, IconUpload } from '../components/Icons';
-import { Sheet, TypeBadge, TypePicker, fmtBytes, useToast } from '../components/ui';
-import { fmtClock } from '../lib/date';
+import { IconClose, IconDownload, IconMore, IconPlay, IconPlus, IconUpload } from '../components/Icons';
+import { Sheet, TypePicker, fmtBytes, useToast } from '../components/ui';
+import { fmtClock, todayStr } from '../lib/date';
 import { useMembers } from '../lib/store/context';
-import { TYPE_META, WORKOUT_TYPES, type WorkoutType } from '../lib/types';
+import { TYPE_META, WORKOUT_TYPES, textFill, type WorkoutType } from '../lib/types';
 import {
   deriveId,
   deriveTitle,
@@ -23,6 +23,7 @@ import {
 } from '../lib/videos/library';
 import { storageInfo, type StorageInfo } from '../lib/videos/storage';
 import { dismissTransfer, useTransfers, type Transfer } from '../lib/videos/transfers';
+import { AddSession } from './AddSession';
 
 export function Videos({ onPlay }: { onPlay: (videoId: string) => void }) {
   const videos = useVideos();
@@ -37,6 +38,7 @@ export function Videos({ onPlay }: { onPlay: (videoId: string) => void }) {
   const [menuFor, setMenuFor] = useState<string | null>(null);
   const [showHelp, setShowHelp] = useState(false);
   const [filter, setFilter] = useState<WorkoutType | 'all'>('all');
+  const [bookFor, setBookFor] = useState<string | null>(null);
 
   useEffect(() => {
     storageInfo().then(setInfo);
@@ -71,10 +73,14 @@ export function Videos({ onPlay }: { onPlay: (videoId: string) => void }) {
 
   return (
     <div className="screen videos">
-      <header className="screen-head">
-        <h1>영상</h1>
-        <p className="screen-sub">{sub}</p>
-      </header>
+      <section className="intro-card" aria-label="운동 가이드 영상">
+        <p className="eyebrow">AT-HOME LIBRARY</p>
+        <h1>운동 가이드 영상</h1>
+        <p className="intro-sub">{sub}</p>
+        <button className="btn go pill" disabled={!cloud && busy} onClick={() => inputRef.current?.click()}>
+          {cloud ? <IconUpload /> : <IconPlus />} {cloud ? '새 영상 올리기' : busy ? '저장하는 중…' : '새 영상 추가'}
+        </button>
+      </section>
 
       {featured && (
         <button className="feature" onClick={() => onPlay(featured.v.id)} aria-label={`${featured.v.title} 이어보기`}>
@@ -100,20 +106,21 @@ export function Videos({ onPlay }: { onPlay: (videoId: string) => void }) {
 
       {presentTypes.length > 0 && (
         <div className="filter-row" role="radiogroup" aria-label="유형으로 거르기">
-          <button role="radio" aria-checked={filter === 'all'} className={`chip-btn ${filter === 'all' ? 'on' : ''}`} onClick={() => setFilter('all')}>
-            전체 {videos.length}
+          <button role="radio" aria-checked={filter === 'all'} className={`chip-btn all ${filter === 'all' ? 'on' : ''}`} onClick={() => setFilter('all')}>
+            ALL <span className="num">{videos.length}</span>
           </button>
           {presentTypes.map((t) => (
             <button
               key={t}
               role="radio"
               aria-checked={filter === t}
+              aria-label={`${TYPE_META[t].label} ${videos.filter((v) => v.type === t).length}개`}
               className={`chip-btn ${filter === t ? 'on' : ''}`}
               style={{ ['--type' as string]: TYPE_META[t].color }}
               onClick={() => setFilter(t)}
             >
               <span className="type-dot" aria-hidden="true" />
-              {TYPE_META[t].label} {videos.filter((v) => v.type === t).length}
+              {TYPE_META[t].en} <span aria-hidden="true">·</span> {TYPE_META[t].label}
             </button>
           ))}
         </div>
@@ -125,40 +132,63 @@ export function Videos({ onPlay }: { onPlay: (videoId: string) => void }) {
         <div className="empty">
           <p>
             {cloud
-              ? '아직 가족 서버에 영상이 없어요. 영상을 iPhone ‘파일’ 앱에 옮긴 뒤 아래 버튼으로 올리면, 가족 모두 바로 볼 수 있어요.'
-              : '먼저 영상을 iPhone의 ‘파일’ 앱에 옮긴 뒤, 아래 버튼으로 가져오세요.'}
+              ? '아직 가족 서버에 영상이 없어요. 영상을 iPhone ‘파일’ 앱에 옮긴 뒤 위 ‘새 영상 올리기’로 올리면, 가족 모두 바로 볼 수 있어요.'
+              : '먼저 영상을 iPhone의 ‘파일’ 앱에 옮긴 뒤, 위 ‘새 영상 추가’로 가져오세요.'}
           </p>
           <button className="link" onClick={() => setShowHelp(true)}>
             영상 옮기는 방법
           </button>
         </div>
       ) : (
-        <ul className="video-list">
+        <ul className="video-list vcards">
           {shown.map((v) => {
             const resume = getResume(v.id);
+            const mins = durationMin(v);
             const where = cloud ? (v.local && v.remote ? 'iPhone에 저장됨' : v.remote ? '서버에서 재생' : '이 iPhone에만 있음') : '';
             return (
-              <li key={v.id} className="video-row">
-                <button className="video-open" onClick={() => onPlay(v.id)} aria-label={`${v.title} 재생`}>
-                  <span className="thumb">
-                    {v.thumb ? <img src={v.thumb} alt="" /> : <span className="thumb-fallback">{v.title.slice(0, 1)}</span>}
-                    {v.durationSec ? <span className="thumb-dur num">{fmtClock(v.durationSec)}</span> : null}
-                    {v.durationSec && resume > 30 ? (
-                      <span className="thumb-progress" style={{ width: `${Math.min(100, (resume / v.durationSec) * 100)}%` }} />
-                    ) : null}
+              <li key={v.id} className="video-row vcard">
+                <div className="vthumb">
+                  {v.thumb ? <img src={v.thumb} alt="" /> : <span className="thumb-fallback">{v.title.slice(0, 1)}</span>}
+                  <span className="vshade" aria-hidden="true" />
+                  <span className="vpills">
+                    {v.type && (
+                      <span className="vpill" style={textFill(TYPE_META[v.type].color)}>
+                        {TYPE_META[v.type].label}
+                      </span>
+                    )}
+                    {mins ? <span className="vpill dark num">{mins} MIN</span> : null}
                   </span>
-                  <span className="video-info">
-                    <TypeBadge type={v.type} size="sm" />
-                    <span className="video-title">{v.title}</span>
-                    <span className="video-sub">
-                      {[durationMin(v) ? `${durationMin(v)}분` : '', cloud ? '' : v.series ?? ''].filter(Boolean).join(' ')}
-                    </span>
-                    {where && <span className={`where ${v.local ? 'on-device' : v.remote ? 'on-server' : 'device-only'}`}>{where}</span>}
-                  </span>
-                </button>
-                <button className="icon-btn video-more" aria-label={`${v.title} 관리`} onClick={() => setMenuFor(v.id)}>
-                  <IconMore />
-                </button>
+                  {where && <span className={`where ${v.local ? 'on-device' : v.remote ? 'on-server' : 'device-only'}`}>{where}</span>}
+                  <button className="vplay" onClick={() => onPlay(v.id)} aria-label={`${v.title} 재생`}>
+                    <IconPlay />
+                  </button>
+                  {v.durationSec && resume > 30 ? (
+                    <span className="thumb-progress" style={{ width: `${Math.min(100, (resume / v.durationSec) * 100)}%` }} />
+                  ) : null}
+                </div>
+                <div className="vbody">
+                  <h3 className="video-title">{v.title}</h3>
+                  <p className="video-sub">
+                    {[
+                      v.durationSec ? `길이 ${fmtClock(v.durationSec)}` : '',
+                      v.type ? `${TYPE_META[v.type].label} 운동` : '',
+                      !cloud && v.series ? v.series : ''
+                    ]
+                      .filter(Boolean)
+                      .join(', ') || '유형을 정하려면 ··· 버튼을 누르세요'}
+                  </p>
+                  <div className="vactions">
+                    <button className="btn dark pill" aria-label={`${v.title} 가이드 시청`} onClick={() => onPlay(v.id)}>
+                      <IconPlay /> 가이드 시청
+                    </button>
+                    <button className="btn outline pill" aria-label={`${v.title}로 운동 예약`} onClick={() => setBookFor(v.id)}>
+                      클래스 예약
+                    </button>
+                    <button className="icon-btn video-more" aria-label={`${v.title} 관리`} onClick={() => setMenuFor(v.id)}>
+                      <IconMore />
+                    </button>
+                  </div>
+                </div>
               </li>
             );
           })}
@@ -173,15 +203,6 @@ export function Videos({ onPlay }: { onPlay: (videoId: string) => void }) {
         hidden
         onChange={(e) => onFiles(e.target.files)}
       />
-      {cloud ? (
-        <button className="btn primary block" onClick={() => inputRef.current?.click()}>
-          <IconUpload /> 영상 올리기
-        </button>
-      ) : (
-        <button className="btn primary block" disabled={busy} onClick={() => inputRef.current?.click()}>
-          <IconDownload /> {busy ? '저장하는 중…' : '영상 가져오기'}
-        </button>
-      )}
 
       <section className="storage-note">
         {cloud && service && (
@@ -208,6 +229,7 @@ export function Videos({ onPlay }: { onPlay: (videoId: string) => void }) {
       {menuItem && <VideoMenu v={menuItem} uploaderName={menuItem.remote ? nameOf(menuItem.remote.uploadedBy) : ''} onClose={() => setMenuFor(null)} />}
       {pending && <UploadSheet files={pending} onClose={() => setPending(null)} />}
       {showHelp && <HelpSheet cloud={cloud} onClose={() => setShowHelp(false)} />}
+      {bookFor && <AddSession date={todayStr()} initialVideoId={bookFor} onClose={() => setBookFor(null)} />}
     </div>
   );
 }
