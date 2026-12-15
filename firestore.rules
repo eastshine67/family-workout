@@ -82,6 +82,20 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // 알림 받을 기기(웹 푸시 구독): 본인 것만 만들기·고치기·지우기. 보내기는 알림 서버가 함
+    match /pushSubs/{id} {
+      allow read, delete: if isMember() && resource.data.uid == request.auth.uid;
+      allow create, update: if isMember()
+        && request.resource.data.uid == request.auth.uid
+        && id.matches(request.auth.uid + '_[0-9a-f]+')
+        && (resource == null || resource.data.uid == request.auth.uid)
+        && request.resource.data.keys().hasOnly(['uid', 'endpoint', 'keys', 'ua', 'at'])
+        && request.resource.data.endpoint is string
+        && request.resource.data.endpoint.size() < 1000;
+    }
+
+    // pushConfig(알림 키)·pushState·pushSent 는 알림 서버만 씀(가족 앱은 읽기·쓰기 불가 = 규칙 없음)
+
     // 운동 계획·기록: 가족 모두 읽기, 본인 것만 만들기·고치기·지우기
     match /sessions/{id} {
       allow read: if isMember();

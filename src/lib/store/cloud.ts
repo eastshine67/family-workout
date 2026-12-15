@@ -33,13 +33,18 @@ import { createCloudSocial } from './social-cloud';
 import type { RemoteVideoService } from '../videos/remote';
 import type { DataStore } from './types';
 
-interface Cloud {
+export interface Cloud {
   app: FirebaseApp;
   auth: Auth;
   db: Firestore;
 }
 
 let cached: Cloud | null = null;
+
+/** 이미 연결된 Firebase(알림 켜기·테스트 알림에서 씀). 연결 전이면 null */
+export function currentCloud(): Cloud | null {
+  return cached;
+}
 
 export function initCloud(config: FirebaseWebConfig): Cloud {
   if (cached) return cached;
@@ -146,7 +151,7 @@ export function watchProfile(cloud: Cloud, uid: string, cb: (p: ProfileState) =>
       const d = snap.data() as Partial<Member>;
       cb({
         kind: 'ok',
-        member: { uid, name: d.name ?? '이름 없음', color: d.color ?? autoColor(uid), photo: d.photo ?? null, character: d.character ?? null, weeklyGoal: d.weeklyGoal }
+        member: { uid, name: d.name ?? '이름 없음', color: d.color ?? autoColor(uid), photo: d.photo ?? null, character: d.character ?? null, notify: d.notify ?? null, weeklyGoal: d.weeklyGoal }
       });
     },
     (err) => {
@@ -161,6 +166,7 @@ export async function saveCloudProfile(cloud: Cloud, uid: string, patch: Profile
   if (patch.name !== undefined) data.name = patch.name;
   if (patch.photo !== undefined) data.photo = patch.photo;
   if (patch.character !== undefined) data.character = patch.character;
+  if (patch.notify !== undefined) data.notify = patch.notify;
   if (typeof patch.weeklyGoal === 'number') data.weeklyGoal = patch.weeklyGoal;
   await withTimeout(setDoc(doc(cloud.db, 'users', uid), data, { merge: true }), 15000);
 }
@@ -239,6 +245,7 @@ export function createCloudStore(cloud: Cloud, user: User, me: Member, videos?: 
       if (patch.name !== undefined) me.name = patch.name;
       if (patch.photo !== undefined) me.photo = patch.photo;
       if (patch.character !== undefined) me.character = patch.character;
+      if (patch.notify !== undefined) me.notify = patch.notify;
       if (typeof patch.weeklyGoal === 'number') me.weeklyGoal = patch.weeklyGoal;
     },
     async getInviteCode() {
@@ -259,4 +266,3 @@ export async function cloudSignOut(cloud: Cloud) {
   await fbSignOut(cloud.auth);
 }
 
-export type { Cloud };

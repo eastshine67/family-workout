@@ -30,6 +30,8 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,png,svg,webp}'],
+        // 알림 받기·알림 누르기 처리
+        importScripts: ['push-sw.js'],
         // Noto Sans KR은 124개 조각(3.7MB)이라 설치 때 다 받지 않고, 화면에 필요한 조각만 받아 기기에 저장
         runtimeCaching: [
           {

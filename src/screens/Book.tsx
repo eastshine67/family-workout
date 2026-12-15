@@ -90,13 +90,13 @@ function SlotFamily({ list, memberOf, hourLabel }: { list: Session[]; memberOf: 
 }
 
 /** 스케줄: 초록 날짜 머리 + 유형 안내 + 가족 전체/내 예약만 + 시간대 슬롯/예약 목록 */
-export function ScheduleScreen({ onPlay }: { onPlay: (videoId: string, sessionId?: string) => void }) {
+export function ScheduleScreen({ onPlay, initialDate }: { onPlay: (videoId: string, sessionId?: string) => void; initialDate?: string }) {
   const store = useStore();
   const mine = useMySessions();
   const members = useMembers();
   useVideos();
   const today = todayStr();
-  const [selected, setSelected] = useState(today);
+  const [selected, setSelected] = useState(initialDate ?? today);
   const [view, setView] = useState<'slots' | 'list'>('slots');
   const [scope, setScope] = useState<'family' | 'mine'>('family');
   const [adding, setAdding] = useState<{ time: string } | null>(null);

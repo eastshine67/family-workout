@@ -127,6 +127,20 @@ const TABS: { id: Tab; label: string; Icon: typeof IconHome }[] = [
   { id: 'records', label: '기록', Icon: IconStats }
 ];
 
+/** 알림 주소(?tab=…&date=…) → 열 화면 */
+function linkTarget(href: string): { tab: Tab; date?: string } | null {
+  try {
+    const u = new URL(href, window.location.origin);
+    const t = u.searchParams.get('tab');
+    const ok: Tab[] = ['home', 'schedule', 'videos', 'team', 'records'];
+    if (!t || !ok.includes(t as Tab)) return null;
+    const d = u.searchParams.get('date');
+    return { tab: t as Tab, date: d && /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : undefined };
+  } catch {
+    return null;
+  }
+}
+
 /** 인터넷 연결 여부(iPhone이 알려 주는 online/offline) */
 function useOnline(): boolean {
   const [on, setOn] = useState(() => (typeof navigator === 'undefined' ? true : navigator.onLine));
@@ -161,7 +175,9 @@ const EMPTY_SOCIAL = { reactions: [], comments: [] };
 function Shell() {
   const store = useStore();
   const myColor = useMyColor();
-  const [tab, setTab] = useState<Tab>('home');
+  // 알림을 눌러 열린 주소(?tab=schedule&date=…)면 그 화면으로 시작
+  const [tab, setTab] = useState<Tab>(() => linkTarget(window.location.href)?.tab ?? 'home');
+  const [scheduleDate, setScheduleDate] = useState<string | null>(() => linkTarget(window.location.href)?.date ?? null);
   const [player, setPlayer] = useState<{ videoId: string; sessionId?: string } | null>(null);
   const [settings, setSettings] = useState(false);
   const openPlayer = useCallback((videoId: string, sessionId?: string) => setPlayer({ videoId, sessionId }), []);
@@ -191,6 +207,23 @@ function Shell() {
     window.scrollTo(0, 0);
   }, [tab]);
 
+  // 주소의 ?tab= 은 한 번 쓰고 지운다. 앱이 열려 있을 때 알림을 누르면 서비스 워커가 알려 준다
+  useEffect(() => {
+    if (window.location.search) history.replaceState(null, '', window.location.pathname);
+    if (!('serviceWorker' in navigator)) return;
+    const onMsg = (e: MessageEvent) => {
+      if (e.data?.type !== 'fw-open') return;
+      const t = linkTarget(String(e.data.url));
+      if (!t) return;
+      setPlayer(null);
+      setSettings(false);
+      if (t.date) setScheduleDate(t.date);
+      setTab(t.tab);
+    };
+    navigator.serviceWorker.addEventListener('message', onMsg);
+    return () => navigator.serviceWorker.removeEventListener('message', onMsg);
+  }, []);
+
   return (
     <div className="app" style={{ ['--member' as string]: myColor }}>
       <header className="topbar appbar">
@@ -208,7 +241,7 @@ function Shell() {
 
       <main className="main">
         {tab === 'home' && <Home onPlay={openPlayer} goTab={setTab} />}
-        {tab === 'schedule' && <ScheduleScreen onPlay={openPlayer} />}
+        {tab === 'schedule' && <ScheduleScreen key={scheduleDate ?? 'today'} onPlay={openPlayer} initialDate={scheduleDate ?? undefined} />}
         {tab === 'videos' && <Videos onPlay={openPlayer} />}
         {tab === 'team' && <TeamScreen onOpenSettings={() => setSettings(true)} />}
         {tab === 'records' && <Stats />}

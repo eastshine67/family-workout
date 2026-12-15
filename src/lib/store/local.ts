@@ -57,6 +57,7 @@ export function saveLocalProfile(patch: ProfilePatch): Member {
     color: prev?.color ?? autoColor(LOCAL_UID),
     photo: patch.photo !== undefined ? patch.photo : prev?.photo ?? null,
     character: patch.character !== undefined ? patch.character : prev?.character ?? null,
+    notify: patch.notify !== undefined ? patch.notify : prev?.notify ?? null,
     weeklyGoal: patch.weeklyGoal ?? prev?.weeklyGoal ?? DEFAULT_WEEKLY_GOAL
   };
   write(PKEY, m);
@@ -234,6 +235,7 @@ export function createLocalStore(me: Member): DataStore {
       me.name = m.name;
       me.photo = m.photo;
       me.character = m.character;
+      me.notify = m.notify;
       me.weeklyGoal = m.weeklyGoal;
     }
   };

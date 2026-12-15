@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { IconClose } from '../components/Icons';
+import { NotifySettings } from '../components/NotifySettings';
 import { AvatarPicker, fmtBytes, isStandalone, useToast } from '../components/ui';
 import { clearFirebaseConfig, envConfig, saveFirebaseConfigText } from '../lib/config';
 import { useStore, useMyColor } from '../lib/store/context';
@@ -93,6 +94,8 @@ export function Settings({ onClose }: { onClose: () => void }) {
             {saving ? '저장하는 중…' : '프로필 저장'}
           </button>
         </section>
+
+        <NotifySettings />
 
         <section className="set-group">
           <h2>가족 공유</h2>

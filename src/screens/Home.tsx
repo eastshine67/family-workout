@@ -10,6 +10,7 @@ import { useMembers, useMySessions, useSessionsFrom, useSocial, useStore, useMyC
 import { DEFAULT_WEEKLY_GOAL, TYPE_META, textFill, type Session } from '../lib/types';
 import { getVideo, useVideos } from '../lib/videos/library';
 import { AddSession } from './AddSession';
+import { NotifyTip } from '../components/NotifySettings';
 import { avatarSrc } from '../lib/characters';
 
 const byTime = (a: Session, b: Session) => {
@@ -273,6 +274,7 @@ export function Home({ onPlay, goTab }: { onPlay: (videoId: string, sessionId?: 
         <p className="greet">{longKo(today)}</p>
       </header>
       <InstallTip />
+      <NotifyTip />
       <TodayHero onPlay={onPlay} onAdd={() => setAdding(true)} />
       <NewsSection onAll={() => goTab('team')} />
       <WeekGoalCard />
