@@ -1,10 +1,12 @@
-import { useMemo, useState } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useFamilyBookings } from '../lib/familyBookings';
 import { HourPicker, Sheet, TypeBadge, TypePicker, useToast } from '../components/ui';
 import { longKo, todayStr } from '../lib/date';
 import { useStore } from '../lib/store/context';
 import { TYPE_META, WORKOUT_TYPES, type WorkoutType } from '../lib/types';
 import { durationMin, useVideos } from '../lib/videos/library';
+import { lastWatchedAmong } from '../lib/videos/watched';
+import { IconCheck } from '../components/Icons';
 
 export function AddSession({
   date,
@@ -35,7 +37,29 @@ export function AddSession({
   const canBeDone = date <= todayStr();
   const [done, setDone] = useState(isPast);
 
-  const shown = useMemo(() => (filter === 'all' ? videos : videos.filter((v) => v.type === filter)), [videos, filter]);
+  // 등록한 날짜가 오래된 순(서버 영상 = 올린 시각, 이 iPhone 영상 = 가져온 시각)
+  const ordered = useMemo(
+    () =>
+      videos
+        .map((v) => ({ v, at: v.remote?.uploadedAt ?? v.local?.importedAt ?? 0 }))
+        .sort((a, b) => a.at - b.at || a.v.title.localeCompare(b.v.title, 'ko'))
+        .map((x) => x.v),
+    [videos]
+  );
+  const shown = useMemo(() => (filter === 'all' ? ordered : ordered.filter((v) => v.type === filter)), [ordered, filter]);
+  // 이 사람이 가장 최근에 본 영상(이 iPhone 기록)
+  const recentId = useMemo(() => lastWatchedAmong(store.me.uid, videos.map((v) => v.id)), [store.me.uid, videos]);
+  const stripRef = useRef<HTMLUListElement>(null);
+  // 처음 열 때·유형을 바꿀 때: 골라 둔 영상, 없으면 최근 본 영상 자리로 넘겨 둔다(순서는 그대로)
+  useLayoutEffect(() => {
+    const strip = stripRef.current;
+    if (!strip) return;
+    const target = [initialVideoId, recentId].find((id) => id && shown.some((v) => v.id === id));
+    const el = target ? strip.querySelector<HTMLElement>(`[data-vid="${CSS.escape(target)}"]`) : null;
+    // ul은 position: relative → li의 offsetLeft는 목록 안 위치
+    strip.scrollLeft = el ? el.offsetLeft - parseFloat(getComputedStyle(strip).paddingLeft || '0') : 0;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [filter, kind, shown.length]);
   const presentTypes = WORKOUT_TYPES.filter((t) => videos.some((v) => v.type === t));
   const picked = videos.find((v) => v.id === videoId);
   const ready = kind === 'video' ? !!picked : title.trim().length > 0;
@@ -92,19 +116,35 @@ export function AddSession({
                 ))}
               </div>
             )}
-            <ul className="pick-list" role="listbox" aria-label="영상 선택">
-              {shown.map((v) => (
-                <li key={v.id}>
-                  <button role="option" aria-selected={v.id === videoId} className={`pick ${v.id === videoId ? 'on' : ''}`} onClick={() => setVideoId(v.id)}>
-                    <span className="pick-main">
-                      <span className="pick-title">{v.title}</span>
-                      <TypeBadge type={v.type} size="sm" />
-                    </span>
-                    <span className="pick-sub">{durationMin(v) ? `${durationMin(v)}분` : ''}</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
+            <div className="vpick-wrap">
+              <ul className="vpick" role="listbox" aria-label={`영상 선택, ${shown.length}개`} ref={stripRef}>
+                {shown.map((v) => {
+                  const on = v.id === videoId;
+                  const mins = durationMin(v);
+                  return (
+                    <li key={v.id} data-vid={v.id}>
+                      <button role="option" aria-selected={on} className={`vpick-card ${on ? 'on' : ''}`} onClick={() => setVideoId(v.id)}>
+                        <span className="vpick-thumb">
+                          {v.thumb ? <img src={v.thumb} alt="" /> : <span className="vpick-fallback">{v.title.slice(0, 1)}</span>}
+                          {v.id === recentId && <span className="vpick-recent">최근 시청</span>}
+                          {on && (
+                            <span className="vpick-check" aria-hidden="true">
+                              <IconCheck />
+                            </span>
+                          )}
+                        </span>
+                        <span className="vpick-title">{v.title}</span>
+                        <span className="vpick-sub">
+                          <TypeBadge type={v.type} size="sm" />
+                          {mins ? <span className="num">{mins}분</span> : null}
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+              {shown.length > 2 && <p className="vpick-hint">옆으로 넘겨 영상 {shown.length}개를 모두 볼 수 있어요</p>}
+            </div>
           </>
         ) : (
           <p className="hint">아직 영상이 없어요. AT-HOME 탭에서 먼저 영상을 추가하거나, 직접 입력으로 예약하세요.</p>

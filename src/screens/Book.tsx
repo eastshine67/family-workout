@@ -52,6 +52,42 @@ function OtherRow({ s, m, withTime = false }: { s: Session; m: Member; withTime?
   );
 }
 
+/**
+ * 슬롯 안 다른 가족 예약: 빈 슬롯과 같은 크기를 지키도록 얼굴 + 두 줄만.
+ * 한 명 = 얼굴 '엄마 예약' / '근력 · 42분', 여러 명 = 얼굴들 '2명 예약' / '엄마·동생'.
+ * 운동 이름은 '예약 목록' 보기와 시간 고르기 안내에서 보여 준다(화면 읽기에는 여기서도 읽어 줌).
+ */
+function SlotFamily({ list, memberOf, hourLabel }: { list: Session[]; memberOf: Map<string, Member>; hourLabel: string }) {
+  const people = [...new Map(list.map((s) => [s.uid, memberOf.get(s.uid)!])).values()];
+  const allDone = list.every((s) => s.status === 'done');
+  const verb = allDone ? '완료' : '예약';
+  const one = list[0];
+  const line1 = people.length === 1 ? `${people[0].name} ${verb}` : `${people.length}명 ${verb}`;
+  const names = people.length <= 3 ? people.map((p) => p.name).join('·') : `${people[0].name}·${people[1].name} 외 ${people.length - 2}명`;
+  const line2 =
+    people.length === 1
+      ? [one.type ? TYPE_META[one.type].label : '', one.durationMin ? `${one.durationMin}분` : ''].filter(Boolean).join(' · ') || '직접 입력한 운동'
+      : names;
+  const spoken = list
+    .map((s) => `${memberOf.get(s.uid)!.name} ${s.status === 'done' ? '완료' : '예약'}, ${s.title}${s.type ? `, ${TYPE_META[s.type].label}` : ''}${s.durationMin ? `, ${s.durationMin}분` : ''}`)
+    .join('; ');
+  return (
+    <div className="slot-family" role="group" aria-label={`${hourLabel} 가족 ${spoken}`}>
+      <b className="sf-line1" aria-hidden="true">
+        <span className="sf-faces">
+          {people.slice(0, 2).map((m) => (
+            <Avatar key={m.uid} name={m.name} color={m.color} photo={m.photo} size={people.length > 1 ? 20 : 24} />
+          ))}
+        </span>
+        {line1}
+      </b>
+      <span className="sf-line2" aria-hidden="true">
+        {line2}
+      </span>
+    </div>
+  );
+}
+
 /** 스케줄: 초록 날짜 머리 + 유형 안내 + 가족 전체/내 예약만 + 시간대 슬롯/예약 목록 */
 export function ScheduleScreen({ onPlay }: { onPlay: (videoId: string, sessionId?: string) => void }) {
   const store = useStore();
@@ -222,7 +258,7 @@ export function ScheduleScreen({ onPlay }: { onPlay: (videoId: string, sessionId
             {SLOT_HOURS.map((h) => {
               const here = list.filter((s) => hourOf(s.plannedTime) === h);
               const theirs = others.filter((s) => hourOf(s.plannedTime) === h);
-              const label = isPastDay ? '기록하기' : theirs.length ? '나도 예약' : '예약하기';
+              const label = isPastDay ? '기록하기' : '예약하기';
               return (
                 <li key={h} className={`slot ${here.length ? 'mine' : ''} ${theirs.length ? 'shared' : ''}`}>
                   <div className="slot-time">
@@ -233,13 +269,7 @@ export function ScheduleScreen({ onPlay }: { onPlay: (videoId: string, sessionId
                     {here.map((s) => (
                       <ClassCard key={s.id} s={s} onPlay={onPlay} onMore={() => setMenuFor(s)} hideTime />
                     ))}
-                    {theirs.length > 0 && (
-                      <ul className="slot-others" aria-label={`${hourKo(h)} 가족 예약`}>
-                        {theirs.map((s) => (
-                          <OtherRow key={s.id} s={s} m={memberOf.get(s.uid)!} />
-                        ))}
-                      </ul>
-                    )}
+                    {theirs.length > 0 && <SlotFamily list={theirs} memberOf={memberOf} hourLabel={hourKo(h)} />}
                     {!here.length && !theirs.length && (
                       <div className="slot-open">
                         <b>오픈 클래스 슬롯</b>

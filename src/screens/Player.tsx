@@ -5,6 +5,7 @@ import { fmtClock, todayStr, weekStart } from '../lib/date';
 import { currentStreak } from '../lib/stats';
 import { DEFAULT_WEEKLY_GOAL } from '../lib/types';
 import { useMySessions, useStore } from '../lib/store/context';
+import { markWatched } from '../lib/videos/watched';
 import { durationMin, getRemoteService, getResume, remoteUrl, setResume, useVideos } from '../lib/videos/library';
 import { getVideoFile } from '../lib/videos/storage';
 
@@ -18,6 +19,10 @@ export function Player({ videoId, sessionId, onClose }: { videoId: string; sessi
   const ref = useRef<HTMLVideoElement>(null);
   const [src, setSrc] = useState<{ url: string; type: string; streaming: boolean } | null>(null);
   const [problem, setProblem] = useState<Problem>(null);
+  // 최근 시청 기록(사람별, 이 iPhone): 예약 시트의 영상 카드가 이 영상 자리부터 보여 준다
+  useEffect(() => {
+    markWatched(store.me.uid, videoId);
+  }, [store.me.uid, videoId]);
   const missing = problem !== null;
   const cloud = !!getRemoteService();
   // 재생 소스는 영상이 이 기기에 있는지/서버에 있는지가 바뀔 때만 다시 고른다
