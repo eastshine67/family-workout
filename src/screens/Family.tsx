@@ -6,6 +6,7 @@ import { addDays, dayNum, shortKo, todayStr, weekDays, weekStart, weekdayKo } fr
 import { getSeen, markSeen } from '../lib/social';
 import { useMembers, useSessionsFrom, useSocial, useStore } from '../lib/store/context';
 import { DEFAULT_WEEKLY_GOAL, textFill, type Session, TYPE_META } from '../lib/types';
+import { avatarSrc } from '../lib/characters';
 
 export function Family({ onOpenSettings }: { onOpenSettings: () => void }) {
   const store = useStore();
@@ -121,7 +122,7 @@ export function Family({ onOpenSettings }: { onOpenSettings: () => void }) {
         {rows.map((r, i) => (
           <li key={r.m.uid} className={`mcard ${r.m.uid === store.me.uid ? 'me' : ''}`}>
             <div className="mcard-top">
-              <Avatar name={r.m.name} color={r.m.color} photo={r.m.photo} size={56} />
+              <Avatar name={r.m.name} color={r.m.color} photo={avatarSrc(r.m)} size={56} />
               <span className="lb-main">
                 <span className="lb-name">
                   {r.m.name}
@@ -163,7 +164,7 @@ export function Family({ onOpenSettings }: { onOpenSettings: () => void }) {
                 return (
                   <li key={s.id} className={`feed-card ${fresh ? 'fresh' : ''}`}>
                     <button className="feed-open" onClick={() => setOpenId(s.id)} aria-label={`${s.uid === me ? '내' : `${m.name}님의`} ${s.title} 자세히 보기`}>
-                      <Avatar name={m.name} color={m.color} photo={m.photo} size={36} />
+                      <Avatar name={m.name} color={m.color} photo={avatarSrc(m)} size={36} />
                       <span className="feed-main">
                         <span className="feed-line">
                           <b>{s.uid === me ? '나' : m.name}</b>
@@ -241,7 +242,7 @@ export function Family({ onOpenSettings }: { onOpenSettings: () => void }) {
             {todayList.map(({ m, items }) => (
               <li key={m.uid}>
                 <span className="feed-who">
-                  <Avatar name={m.name} color={m.color} photo={m.photo} size={24} />
+                  <Avatar name={m.name} color={m.color} photo={avatarSrc(m)} size={24} />
                   {m.name}
                 </span>
                 <span className="feed-what">

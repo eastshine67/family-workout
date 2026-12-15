@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { TYPE_META, WORKOUT_TYPES, textFill, type WorkoutType } from '../lib/types';
-import { IconClose } from './Icons';
+import { IconCheck, IconClose, IconPlus } from './Icons';
+import { CHARACTERS, charSrc } from '../lib/characters';
 
 /* ---------- Sheet: 아래에서 올라오는 패널 ---------- */
 export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
@@ -284,6 +285,104 @@ export function HourPicker({
             ? '얼굴이 보이는 시간은 다른 가족이 예약한 시간이에요.'
             : ''}
       </p>
+    </div>
+  );
+}
+
+/* ---------- 프로필 고르기: '내 사진' + 캐릭터 16개 중 하나 ---------- */
+export function AvatarPicker({
+  character,
+  photo,
+  onChange,
+  name,
+  color
+}: {
+  character: string | null;
+  photo: string | null;
+  /** 캐릭터를 고르면 character만 바뀌고 올린 사진은 그대로 남는다(다시 '내 사진'으로 돌아갈 수 있게) */
+  onChange: (v: { character: string | null; photo: string | null }) => void;
+  name: string;
+  color: string;
+}) {
+  const ref = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const chosen = CHARACTERS.find((c) => c.id === character) ?? null;
+  const usingPhoto = !chosen && !!photo;
+  return (
+    <div className="avatar-picker">
+      <div className="ap-now">
+        <Avatar name={name || '?'} color={color} photo={charSrc(chosen?.id) ?? photo} size={64} />
+        <p>
+          <b>{chosen ? chosen.name : usingPhoto ? '내 사진' : '아직 고르지 않았어요'}</b>
+          <span>{chosen || usingPhoto ? '가족에게는 내 이름과 함께 이 모습으로 보여요.' : '고르지 않으면 이름 첫 글자로 보여요.'}</span>
+        </p>
+      </div>
+      <div className="ap-options" role="radiogroup" aria-label="프로필 모습">
+        <button
+          type="button"
+          role="radio"
+          aria-checked={usingPhoto}
+          className={`ap-photo ${usingPhoto ? 'on' : ''}`}
+          disabled={busy}
+          onClick={() => (photo ? onChange({ character: null, photo }) : ref.current?.click())}
+        >
+          <span className="ap-photo-img" aria-hidden="true">
+            {photo ? <img src={photo} alt="" /> : <IconPlus />}
+          </span>
+          <span className="ap-photo-text">
+            <b>내 사진</b>
+            <span>{busy ? '사진 처리 중…' : photo ? '올려 둔 사진 쓰기' : '사진 올리기'}</span>
+          </span>
+        </button>
+        <ul className="ap-grid">
+          {CHARACTERS.map((c) => {
+            const on = c.id === chosen?.id;
+            return (
+              <li key={c.id}>
+                <button type="button" role="radio" aria-checked={on} className={`ap-char ${on ? 'on' : ''}`} onClick={() => onChange({ character: c.id, photo })}>
+                  <span className="ap-char-img">
+                    <img src={charSrc(c.id)!} alt="" loading="lazy" />
+                    {on && (
+                      <span className="ap-check" aria-hidden="true">
+                        <IconCheck />
+                      </span>
+                    )}
+                  </span>
+                  <span className="ap-char-name">{c.name}</span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+      {photo && (
+        <button type="button" className="link" disabled={busy} onClick={() => ref.current?.click()}>
+          다른 사진 올리기
+        </button>
+      )}
+      {err && <p className="err">{err}</p>}
+      <input
+        ref={ref}
+        type="file"
+        accept="image/*"
+        hidden
+        onChange={async (e) => {
+          const f = e.target.files?.[0];
+          e.target.value = '';
+          if (!f) return;
+          setBusy(true);
+          setErr('');
+          try {
+            const { fileToAvatar } = await import('../lib/photo');
+            onChange({ character: null, photo: await fileToAvatar(f) });
+          } catch {
+            setErr('이 사진은 읽을 수 없어요. 다른 사진을 골라 주세요.');
+          } finally {
+            setBusy(false);
+          }
+        }}
+      />
     </div>
   );
 }

@@ -114,6 +114,7 @@ export interface SignUpInput {
   code: string;
   name: string;
   photo: string | null;
+  character: string | null;
 }
 
 /** 가입 = 계정 생성 → 가족 등록(초대 코드) → 프로필 저장. 코드가 틀리면 방금 만든 계정을 지운다. */
@@ -130,6 +131,7 @@ export async function signUp(cloud: Cloud, input: SignUpInput) {
   await saveCloudProfile(cloud, cred.user.uid, {
     name: input.name,
     photo: input.photo,
+    character: input.character,
     weeklyGoal: DEFAULT_WEEKLY_GOAL
   });
 }
@@ -144,7 +146,7 @@ export function watchProfile(cloud: Cloud, uid: string, cb: (p: ProfileState) =>
       const d = snap.data() as Partial<Member>;
       cb({
         kind: 'ok',
-        member: { uid, name: d.name ?? '이름 없음', color: d.color ?? autoColor(uid), photo: d.photo ?? null, weeklyGoal: d.weeklyGoal }
+        member: { uid, name: d.name ?? '이름 없음', color: d.color ?? autoColor(uid), photo: d.photo ?? null, character: d.character ?? null, weeklyGoal: d.weeklyGoal }
       });
     },
     (err) => {
@@ -158,6 +160,7 @@ export async function saveCloudProfile(cloud: Cloud, uid: string, patch: Profile
   const data: Record<string, unknown> = { color: autoColor(uid), updatedAt: Date.now() };
   if (patch.name !== undefined) data.name = patch.name;
   if (patch.photo !== undefined) data.photo = patch.photo;
+  if (patch.character !== undefined) data.character = patch.character;
   if (typeof patch.weeklyGoal === 'number') data.weeklyGoal = patch.weeklyGoal;
   await withTimeout(setDoc(doc(cloud.db, 'users', uid), data, { merge: true }), 15000);
 }
@@ -215,7 +218,7 @@ export function createCloudStore(cloud: Cloud, user: User, me: Member, videos?: 
           withFamilyColors(
             snap.docs.map((d) => {
               const x = d.data() as Partial<Member>;
-              return { uid: d.id, name: x.name ?? '가족', color: autoColor(d.id), photo: x.photo ?? null, weeklyGoal: x.weeklyGoal };
+              return { uid: d.id, name: x.name ?? '가족', color: autoColor(d.id), photo: x.photo ?? null, character: x.character ?? null, weeklyGoal: x.weeklyGoal };
             })
           )
         )
@@ -235,6 +238,7 @@ export function createCloudStore(cloud: Cloud, user: User, me: Member, videos?: 
       await saveCloudProfile(cloud, user.uid, patch);
       if (patch.name !== undefined) me.name = patch.name;
       if (patch.photo !== undefined) me.photo = patch.photo;
+      if (patch.character !== undefined) me.character = patch.character;
       if (typeof patch.weeklyGoal === 'number') me.weeklyGoal = patch.weeklyGoal;
     },
     async getInviteCode() {

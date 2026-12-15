@@ -56,6 +56,7 @@ export function saveLocalProfile(patch: ProfilePatch): Member {
     name: patch.name ?? prev?.name ?? '나',
     color: prev?.color ?? autoColor(LOCAL_UID),
     photo: patch.photo !== undefined ? patch.photo : prev?.photo ?? null,
+    character: patch.character !== undefined ? patch.character : prev?.character ?? null,
     weeklyGoal: patch.weeklyGoal ?? prev?.weeklyGoal ?? DEFAULT_WEEKLY_GOAL
   };
   write(PKEY, m);
@@ -78,8 +79,8 @@ if (isDemoBuild && typeof window !== 'undefined') {
 export function seedDemo(me: Member) {
   if (demoMembers().length) return;
   const family: Member[] = [
-    { uid: 'demo-mom', name: '엄마', color: MEMBER_COLORS[1], weeklyGoal: 4 },
-    { uid: 'demo-dad', name: '아빠', color: MEMBER_COLORS[2], weeklyGoal: 3 },
+    { uid: 'demo-mom', name: '엄마', color: MEMBER_COLORS[1], character: 'c13', weeklyGoal: 4 },
+    { uid: 'demo-dad', name: '아빠', color: MEMBER_COLORS[2], character: 'c14', weeklyGoal: 3 },
     { uid: 'demo-sis', name: '동생', color: MEMBER_COLORS[3], weeklyGoal: 3 }
   ];
   write(DKEY, family);
@@ -232,6 +233,7 @@ export function createLocalStore(me: Member): DataStore {
       const m = saveLocalProfile(patch);
       me.name = m.name;
       me.photo = m.photo;
+      me.character = m.character;
       me.weeklyGoal = m.weeklyGoal;
     }
   };

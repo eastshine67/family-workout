@@ -7,6 +7,7 @@ import { TYPE_META, WORKOUT_TYPES, type Member, type Session } from '../lib/type
 import { useVideos } from '../lib/videos/library';
 import { AddSession } from './AddSession';
 import { ClassCard, SessionMenu, dayType } from './Schedule';
+import { avatarSrc } from '../lib/characters';
 
 const byTime = (a: Session, b: Session) => {
   const ta = a.plannedTime ?? '99:99';
@@ -36,7 +37,7 @@ function OtherRow({ s, m, withTime = false }: { s: Session; m: Member; withTime?
   return (
     <li className={`other-row ${s.status}`}>
       {withTime && <span className="or-time num">{s.plannedTime ?? '시간 미정'}</span>}
-      <Avatar name={m.name} color={m.color} photo={m.photo} size={30} />
+      <Avatar name={m.name} color={m.color} photo={avatarSrc(m)} size={30} />
       <span className="or-main">
         <b>
           {m.name}
@@ -76,7 +77,7 @@ function SlotFamily({ list, memberOf, hourLabel }: { list: Session[]; memberOf: 
       <b className="sf-line1" aria-hidden="true">
         <span className="sf-faces">
           {people.slice(0, 2).map((m) => (
-            <Avatar key={m.uid} name={m.name} color={m.color} photo={m.photo} size={people.length > 1 ? 20 : 24} />
+            <Avatar key={m.uid} name={m.name} color={m.color} photo={avatarSrc(m)} size={people.length > 1 ? 20 : 24} />
           ))}
         </span>
         {line1}

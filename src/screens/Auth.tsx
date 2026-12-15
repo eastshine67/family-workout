@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { PhotoPicker } from '../components/ui';
+import { AvatarPicker } from '../components/ui';
 import { InviteCodeError, joinFamily, login, resetPassword, signUp, type Cloud } from '../lib/store/cloud';
 import { MEMBER_COLORS, autoColor } from '../lib/types';
 
@@ -147,6 +147,7 @@ function SignUpForm({ cloud, onBusy }: { cloud: Cloud; onBusy: (b: boolean) => v
   const [pw2, setPw2] = useState('');
   const [name, setName] = useState('');
   const [photo, setPhoto] = useState<string | null>(null);
+  const [character, setCharacter] = useState<string | null>(null);
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const mismatch = pw2.length > 0 && pw !== pw2;
@@ -163,7 +164,7 @@ function SignUpForm({ cloud, onBusy }: { cloud: Cloud; onBusy: (b: boolean) => v
         onBusy(true);
         setErr('');
         try {
-          await signUp(cloud, { email, password: pw, code, name: name.trim(), photo });
+          await signUp(cloud, { email, password: pw, code, name: name.trim(), photo, character });
         } catch (x) {
           setErr(authMessage(x));
         } finally {
@@ -202,8 +203,17 @@ function SignUpForm({ cloud, onBusy }: { cloud: Cloud; onBusy: (b: boolean) => v
         <input value={name} onChange={(e) => setName(e.target.value)} placeholder={NAME_PLACEHOLDER} maxLength={12} required />
       </label>
       <div className="field">
-        <span>프로필 사진(선택)</span>
-        <PhotoPicker value={photo} onChange={setPhoto} name={name} color={MEMBER_COLORS[0]} />
+        <span>프로필 모습(선택)</span>
+        <AvatarPicker
+          character={character}
+          photo={photo}
+          onChange={(v) => {
+            setCharacter(v.character);
+            setPhoto(v.photo);
+          }}
+          name={name}
+          color={MEMBER_COLORS[0]}
+        />
       </div>
       {err && <p className="err">{err}</p>}
       <button className="btn primary block" disabled={busy || mismatch}>
@@ -219,12 +229,13 @@ export function ProfileSetup({
   sub,
   uid
 }: {
-  onSave: (name: string, photo: string | null) => Promise<void> | void;
+  onSave: (name: string, photo: string | null, character: string | null) => Promise<void> | void;
   sub: string;
   uid: string;
 }) {
   const [name, setName] = useState('');
   const [photo, setPhoto] = useState<string | null>(null);
+  const [character, setCharacter] = useState<string | null>(null);
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   return (
@@ -236,7 +247,7 @@ export function ProfileSetup({
           if (!name.trim()) return;
           setBusy(true);
           try {
-            await onSave(name.trim(), photo);
+            await onSave(name.trim(), photo, character);
           } catch {
             setErr('저장하지 못했어요. 인터넷 연결을 확인해 주세요.');
           } finally {
@@ -249,8 +260,17 @@ export function ProfileSetup({
           <input value={name} onChange={(e) => setName(e.target.value)} placeholder={NAME_PLACEHOLDER} maxLength={12} autoFocus />
         </label>
         <div className="field">
-          <span>프로필 사진(선택)</span>
-          <PhotoPicker value={photo} onChange={setPhoto} name={name} color={autoColor(uid)} />
+          <span>프로필 모습(선택)</span>
+          <AvatarPicker
+            character={character}
+            photo={photo}
+            onChange={(v) => {
+              setCharacter(v.character);
+              setPhoto(v.photo);
+            }}
+            name={name}
+            color={autoColor(uid)}
+          />
         </div>
         {err && <p className="err">{err}</p>}
         <button className="btn primary block" disabled={!name.trim() || busy}>

@@ -38,6 +38,8 @@ export interface Member {
   color: string;
   /** 프로필 사진(정사각 JPEG data URL, 선택) */
   photo?: string | null;
+  /** 프로필 캐릭터 번호(c01~c16). 있으면 사진 대신 캐릭터가 보인다 */
+  character?: string | null;
   /** 주간 목표 횟수 */
   weeklyGoal?: number;
 }
@@ -45,6 +47,7 @@ export interface Member {
 export interface ProfilePatch {
   name?: string;
   photo?: string | null;
+  character?: string | null;
   weeklyGoal?: number;
 }
 

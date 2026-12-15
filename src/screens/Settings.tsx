@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { IconClose } from '../components/Icons';
-import { PhotoPicker, fmtBytes, isStandalone, useToast } from '../components/ui';
+import { AvatarPicker, fmtBytes, isStandalone, useToast } from '../components/ui';
 import { clearFirebaseConfig, envConfig, saveFirebaseConfigText } from '../lib/config';
 import { useStore, useMyColor } from '../lib/store/context';
 import { DEFAULT_WEEKLY_GOAL } from '../lib/types';
@@ -13,6 +13,7 @@ export function Settings({ onClose }: { onClose: () => void }) {
   const toast = useToast();
   const [name, setName] = useState(store.me.name);
   const [photo, setPhoto] = useState<string | null>(store.me.photo ?? null);
+  const [character, setCharacter] = useState<string | null>(store.me.character ?? null);
   const [code, setCode] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [goal, setGoal] = useState(store.me.weeklyGoal ?? DEFAULT_WEEKLY_GOAL);
@@ -34,7 +35,7 @@ export function Settings({ onClose }: { onClose: () => void }) {
   async function saveProfile() {
     setSaving(true);
     try {
-      await store.saveProfile({ name: name.trim() || store.me.name, photo, weeklyGoal: goal });
+      await store.saveProfile({ name: name.trim() || store.me.name, photo, character, weeklyGoal: goal });
       toast('프로필을 저장했어요');
     } catch {
       toast('저장하지 못했어요. 인터넷 연결을 확인해 주세요');
@@ -62,7 +63,16 @@ export function Settings({ onClose }: { onClose: () => void }) {
       <div className="page-body">
         <section className="set-group">
           <h2>내 프로필</h2>
-          <PhotoPicker value={photo} onChange={setPhoto} name={name} color={myColor} />
+          <AvatarPicker
+            character={character}
+            photo={photo}
+            onChange={(v) => {
+              setCharacter(v.character);
+              setPhoto(v.photo);
+            }}
+            name={name}
+            color={myColor}
+          />
           <label className="field">
             <span>가족에게 보일 이름</span>
             <input value={name} onChange={(e) => setName(e.target.value)} maxLength={12} placeholder="예: 동엽, 지민" />

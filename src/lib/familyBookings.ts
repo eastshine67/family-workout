@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { useMembers, useSessionsFrom, useStore } from './store/context';
 import type { Member, Session } from './types';
+import { avatarSrc } from './characters';
 
 /** 같은 시간에 예약한 다른 가족 한 명 */
 export interface FamilyBooking {
@@ -36,7 +37,7 @@ export function byHour(sessions: Session[], members: Member[], myUid: string, da
     if (!p) continue;
     const k = hourKey(s.plannedTime);
     const arr = m.get(k) ?? [];
-    arr.push({ uid: s.uid, name: p.name, color: p.color, photo: p.photo, title: s.title, session: s });
+    arr.push({ uid: s.uid, name: p.name, color: p.color, photo: avatarSrc(p), title: s.title, session: s });
     m.set(k, arr);
   }
   return m;

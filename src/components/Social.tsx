@@ -14,6 +14,7 @@ import {
 import { useStore } from '../lib/store/context';
 import type { Member, Session } from '../lib/types';
 import { Avatar, Sheet, TypeBadge, useToast } from './ui';
+import { avatarSrc } from '../lib/characters';
 
 const SEND_FAIL = '보내지 못했어요. 인터넷 연결을 확인해 주세요';
 
@@ -119,7 +120,7 @@ export function SessionSheet({ s, data, members, onClose }: { s: Session; data: 
   return (
     <Sheet title={`${owner.name}님의 운동`} onClose={onClose}>
       <div className="ss-head">
-        <Avatar name={owner.name} color={owner.color} photo={owner.photo} size={40} />
+        <Avatar name={owner.name} color={owner.color} photo={avatarSrc(owner)} size={40} />
         <div className="ss-what">
           <span className="ss-title">{s.title}</span>
           <span className="ss-sub">
@@ -141,7 +142,7 @@ export function SessionSheet({ s, data, members, onClose }: { s: Session; data: 
               const m = memberOf(members, r.uid);
               return (
                 <li key={r.id}>
-                  <Avatar name={m.name} color={m.color} photo={m.photo} size={24} />
+                  <Avatar name={m.name} color={m.color} photo={avatarSrc(m)} size={24} />
                   <span>{r.uid === me ? '나' : m.name}</span>
                   <span className="who-emoji" aria-label={REACTIONS.find((x) => x.key === r.emoji)?.label}>
                     {EMOJI[r.emoji]}
@@ -163,7 +164,7 @@ export function SessionSheet({ s, data, members, onClose }: { s: Session; data: 
               const m = memberOf(members, c.uid);
               return (
                 <li key={c.id} className="comment">
-                  <Avatar name={m.name} color={m.color} photo={m.photo} size={32} />
+                  <Avatar name={m.name} color={m.color} photo={avatarSrc(m)} size={32} />
                   <div className="comment-body">
                     <span className="comment-meta">
                       <b>{c.uid === me ? '나' : m.name}</b>
@@ -260,7 +261,7 @@ export function NewsCard({
           return (
             <li key={`${a.kind}-${a.uid}-${a.sid}-${a.at}`}>
               <button className="news-item" onClick={() => s && onOpen(s)} disabled={!s}>
-                <Avatar name={m.name} color={m.color} photo={m.photo} size={32} />
+                <Avatar name={m.name} color={m.color} photo={avatarSrc(m)} size={32} />
                 <span className="news-text">
                   {/* 한 문장은 한 덩어리로(줄바꿈은 띄어쓰기에서만) */}
                   <span className="news-msg">

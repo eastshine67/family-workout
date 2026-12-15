@@ -27,6 +27,7 @@ import { Settings } from './screens/Settings';
 import { Stats } from './screens/Stats';
 import { TeamScreen } from './screens/Track';
 import { Videos } from './screens/Videos';
+import { avatarSrc } from './lib/characters';
 
 export default function App() {
   const config = useMemo(getFirebaseConfig, []);
@@ -40,9 +41,9 @@ function LocalRoot() {
     return (
       <ProfileSetup
         uid="local-me"
-        sub="이름을 정하고 원하면 프로필 사진도 골라 주세요."
-        onSave={(name, photo) => {
-          const m = saveLocalProfile({ name, photo });
+        sub="이름을 정하고 원하면 프로필 캐릭터나 사진도 골라 주세요."
+        onSave={(name, photo, character) => {
+          const m = saveLocalProfile({ name, photo, character });
           if (isDemoBuild) seedDemo(m);
           setProfile(m);
         }}
@@ -104,8 +105,8 @@ function CloudUser({ cloud, user }: { cloud: Cloud; user: User }) {
     return (
       <ProfileSetup
         uid={user.uid}
-        sub="가족에게 보일 이름을 정하고, 원하면 프로필 사진도 골라 주세요."
-        onSave={(name, photo) => saveCloudProfile(cloud, user.uid, { name, photo })}
+        sub="가족에게 보일 이름을 정하고, 원하면 프로필 캐릭터나 사진도 골라 주세요."
+        onSave={(name, photo, character) => saveCloudProfile(cloud, user.uid, { name, photo, character })}
       />
     );
   return (
@@ -199,7 +200,7 @@ function Shell() {
         </span>
         <SyncPill cloud={store.mode === 'cloud' || isDemoBuild} />
         <button className="profile-pill" aria-label={`${store.me.name} 프로필과 설정`} onClick={() => setSettings(true)}>
-          <Avatar name={store.me.name} color={myColor} photo={store.me.photo} size={32} />
+          <Avatar name={store.me.name} color={myColor} photo={avatarSrc(store.me)} size={32} />
           <span className="pp-name">{store.me.name}</span>
           <IconChevron dir="down" />
         </button>

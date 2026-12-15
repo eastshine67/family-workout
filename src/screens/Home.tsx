@@ -10,6 +10,7 @@ import { useMembers, useMySessions, useSessionsFrom, useSocial, useStore, useMyC
 import { DEFAULT_WEEKLY_GOAL, TYPE_META, textFill, type Session } from '../lib/types';
 import { getVideo, useVideos } from '../lib/videos/library';
 import { AddSession } from './AddSession';
+import { avatarSrc } from '../lib/characters';
 
 const byTime = (a: Session, b: Session) => {
   const ta = a.plannedTime ?? '99:99';
@@ -244,7 +245,7 @@ export function TeamMini({ onOpen }: { onOpen: () => void }) {
       <ul>
         {team.slice(0, 4).map(({ m, count }) => (
           <li key={m.uid}>
-            <Avatar name={m.name} color={m.color} photo={m.photo} size={28} />
+            <Avatar name={m.name} color={m.color} photo={avatarSrc(m)} size={28} />
             <span className="tm-name">{m.name}</span>
             <span className="mcard-bar tm-bar" aria-hidden="true">
               <span style={{ width: `${Math.min(100, (count / Math.max(1, m.weeklyGoal ?? DEFAULT_WEEKLY_GOAL)) * 100)}%` }} />
